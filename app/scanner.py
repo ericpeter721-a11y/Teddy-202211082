@@ -1402,11 +1402,11 @@ def parse_netsh_wlan(output):
     for raw_line in output.splitlines():
         line = raw_line.strip()
 
-        ssid_match = re.match(r'^SSID\s+\d+\s+:\s+(.+)$', line)
+        ssid_match = re.match(r'^SSID\s+\d+\s*:\s*(.*)$', line)
         if ssid_match:
             if current_network:
                 networks.append(current_network)
-            current_ssid = ssid_match.group(1).strip()
+            current_ssid = ssid_match.group(1).strip() or '<Hidden>'
             current_ssid_encryption = 'Unknown'
             current_network = None
             continue
@@ -1429,12 +1429,12 @@ def parse_netsh_wlan(output):
                 current_ssid_encryption = 'Open'
             continue
 
-        bssid_match = re.match(r'^BSSID\s+\d+\s+:\s+([0-9A-Fa-f:]{17})$', line)
+        bssid_match = re.match(r'^BSSID\s+\d+\s*:\s*([0-9A-Fa-f:]{17})$', line)
         if bssid_match:
             if current_network:
                 networks.append(current_network)
             current_network = {
-                'ssid': current_ssid if current_ssid != '<Hidden>' else '<Hidden>',
+                'ssid': current_ssid,
                 'bssid': bssid_match.group(1).upper(),
                 'channel': None,
                 'signal': None,
