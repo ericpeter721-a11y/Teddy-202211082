@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Network Topology - WiFi Security Auditor{% endblock %}
+{% block page_title %}Visual Network Topology{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-project-diagram"></i> Interactive Network Topology Map</h3>
+        <div class="button-group">
+            <button class="btn btn-sm" onclick="refreshTopology()"><i class="fas fa-sync"></i> Refresh Graph</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Visual node mapping of Access Points, connected clients, and detected risk vectors.</p>
+        
+        <div style="position: relative;">
+            <canvas id="topologyCanvas" class="topology-canvas"></canvas>
+            <div id="topoInfoPanel" style="position: absolute; bottom: 15px; left: 15px; background: rgba(10,15,30,0.85); backdrop-filter: blur(10px); padding: 12px 18px; border-radius: 12px; border: 1px solid var(--glass-border); font-size: 13px; color: var(--text-secondary); pointer-events: none;">
+                Hover over nodes to inspect details
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let nodes = [];
+let animFrame = null;
+
+async function refreshTopology() {
+    try {
+        const resp = await fetch('/api/scan/results');
+        const data = await resp.json();
+        const networks = data.networks || [];
+        const clients = data.clients || {};
+
+        buildGraph(networks, clients);
+    } catch (e) {
+        console.error('Topology load failure', e);
+    }
+}
+
+function buildGraph(networks, clients) {
+    const canvas = document.getElementById('topologyCanvas');
+    if (!canvas) return;
+
+    canvas.width = canvas.clientWidth || 800;
+    canvas.height = 520;
+    const ctx = canvas.getContext('2d');
+
+    const width = canvas.width;
+    const height = canvas.height;
+    nodes = [];
+
+    // Central Gateway node
+    nodes.push({
+        id: 'gateway',
+        label: 'Gateway',
+        type: 'gateway',
+        x: width / 2,
+        y: height / 2,
+        radius: 24,
+        color: '#00f0ff'
+    });
+
+    // Access Point nodes in inner ring
+    const apCount = Math.max(1, networks.length);
+    const apRadius = Math.min(width, height) * 0.28;
+
+    networks.forEach((net, idx) => {
+        const angle = (idx / apCount) * Math.PI * 2;
+        const apX = width / 2 + Math.cos(angle) * apRadius;
+        const apY = height / 2 + Math.sin(angle) * apRadius;
+
+        const tier = net.risk_tier || 'SAFE';
+        const color = tier === 'CRITICAL' ? '#ef4444' : tier === 'HIGH' ? '#f59e0b' : tier === 'MEDIUM' ? '#3b82f6' : '#10b981';
+
+        const apNode = {
+            id: net.bssid,
+            label: net.ssid || 'Hidden AP',
+            bssid: net.bssid,
+            channel: net.channel,
+            signal: net.signal,
+            tier: tier,
+            type: 'ap',
+            x: apX,
+            y: apY,
+            radius: 18,
+            color: color,
+            parent: 'gateway'
+        };
+        nodes.push(apNode);
+
+        // Connected clients around AP
+        const clientMacs = clients[net.bssid] || [];
+        const cCount = clientMacs.length;
+        const cRadius = 50;
+
+        clientMacs.forEach((mac, cIdx) => {
+            const cAngle = angle + ((cIdx - (cCount - 1) / 2) * 0.35);
+            nodes.push({
+                id: mac,
+                label: mac,
+                type: 'client',
+                x: apX + Math.cos(cAngle) * cRadius,
+                y: apY + Math.sin(cAngle) * cRadius,
+                radius: 10,
+                color: '#a855f7',
+                parent: net.bssid
+            });
+        });
+    });
+
+    startAnimation(ctx, width, height);
+}
+
+function startAnimation(ctx, width, height) {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    let time = 0;
+
+    function render() {
+        time += 0.02;
+        ctx.clearRect(0, 0, width, height);
+
+        // Draw connections
+        nodes.forEach(node => {
+            if (node.parent) {
+                const parentNode = nodes.find(n => n.id === node.parent);
+                if (parentNode) {
+                    ctx.beginPath();
+                    ctx.moveTo(parentNode.x, parentNode.y);
+                    ctx.lineTo(node.x, node.y);
+                    ctx.strokeStyle = node.type === 'client' ? 'rgba(168, 85, 247, 0.35)' : 'rgba(0, 240, 255, 0.4)';
+                    ctx.lineWidth = node.type === 'client' ? 1.5 : 2;
+                    ctx.stroke();
+
+                    // Pulse particle
+                    const pDist = (Math.sin(time * 2 + (node.x % 10)) + 1) / 2;
+                    const px = parentNode.x + (node.x - parentNode.x) * pDist;
+                    const py = parentNode.y + (node.y - parentNode.y) * pDist;
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, 3, 0, Math.PI * 2);
+                    ctx.fillStyle = node.color;
+                    ctx.shadowColor = node.color;
+                    ctx.shadowBlur = 8;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+        });
+
+        // Draw nodes
+        nodes.forEach(node => {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+            ctx.fillStyle = node.color;
+            ctx.shadowColor = node.color;
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Label
+            ctx.fillStyle = '#f5f8ff';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(node.label, node.x, node.y + node.radius + 14);
+        });
+
+        animFrame = requestAnimationFrame(render);
+    }
+    render();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    refreshTopology();
+    const canvas = document.getElementById('topologyCanvas');
+    if (canvas) {
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            const hoverNode = nodes.find(n => {
+                const dx = n.x - mouseX;
+                const dy = n.y - mouseY;
+                return Math.sqrt(dx * dx + dy * dy) <= n.radius + 4;
+            });
+
+            const info = document.getElementById('topoInfoPanel');
+            if (hoverNode && info) {
+                if (hoverNode.type === 'ap') {
+                    info.innerHTML = `<strong>Access Point:</strong> ${hoverNode.label}<br>BSSID: <code>${hoverNode.bssid}</code> | Channel: ${hoverNode.channel}<br>Risk Tier: <span class="badge" style="background:${hoverNode.color}">${hoverNode.tier}</span>`;
+                } else if (hoverNode.type === 'client') {
+                    info.innerHTML = `<strong>Client MAC:</strong> <code>${hoverNode.label}</code><br>Connected AP: <code>${hoverNode.parent}</code>`;
+                } else {
+                    info.innerHTML = `<strong>Local Gateway</strong>`;
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

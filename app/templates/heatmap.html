@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}Signal Heatmap - WiFi Security Auditor{% endblock %}
+{% block page_title %}Signal Heatmap{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-map-marked-alt"></i> Interactive Site Survey & Floorplan Heatmap</h3>
+        <div class="button-group">
+            <label class="btn btn-sm" style="margin:0; cursor:pointer;">
+                <i class="fas fa-upload"></i> Upload Floorplan Image
+                <input type="file" id="floorplanInput" accept="image/*" style="display:none;" onchange="handleFloorplanUpload(event)">
+            </label>
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Click anywhere on the floorplan to log a signal sample at that location, or start continuous auto-capture.</p>
+        <div class="form-row">
+            <div class="col">
+                <label>Select Target Network</label>
+                <select id="heatmapNetwork" class="form-control">
+                    <option value="">Select a network...</option>
+                </select>
+            </div>
+            <div class="col" style="display:flex; align-items:flex-end;">
+                <div class="button-group" style="margin:0;">
+                    <button class="btn btn-primary" onclick="startHeatmapCapture()">
+                        <i class="fas fa-play"></i> Auto Capture
+                    </button>
+                    <button class="btn btn-danger" onclick="stopHeatmapCapture()" id="stopHeatmapBtn" style="display:none;">
+                        <i class="fas fa-stop"></i> Stop
+                    </button>
+                    <button class="btn" onclick="clearHeatmap()">
+                        <i class="fas fa-trash"></i> Clear Points
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div style="position:relative; margin-top:20px; width:100%; height:520px; border:1px solid var(--glass-border); border-radius:16px; overflow:hidden; background:radial-gradient(circle at center, #0f172a, #060813);">
+            <canvas id="heatmapCanvas" style="width:100%; height:100%; cursor:crosshair;"></canvas>
+            <div id="heatmapInstructions" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; pointer-events:none;" class="text-muted">
+                <i class="fas fa-map-pin fa-3x" style="color:var(--accent-cyan);"></i>
+                <p class="mt-1">Click on floorplan to log signal pins or upload floorplan image</p>
+            </div>
+        </div>
+
+        <div class="mt-2" id="heatmapStats" style="display:none;">
+            <div class="form-row">
+                <div class="col"><strong>Total Samples:</strong> <span id="sampleCount" class="badge badge-info">0</span></div>
+                <div class="col"><strong>Min Signal:</strong> <span id="minSignal">0</span> dBm</div>
+                <div class="col"><strong>Max Signal:</strong> <span id="maxSignal">0</span> dBm</div>
+                <div class="col"><strong>Avg Signal:</strong> <span id="avgSignal">0</span> dBm</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let heatmapData = [];
+let heatmapInterval = null;
+let floorplanImg = null;
+
+async function loadNetworks() {
+    try {
+        const resp = await fetch('/api/scan/results');
+        const data = await resp.json();
+        const select = document.getElementById('heatmapNetwork');
+        select.innerHTML = '<option value="">Select a network...</option>' +
+            (data.networks || []).map(n => 
+                `<option value="${n.bssid}">${n.ssid || 'Hidden'} (${n.bssid}) - ${n.signal} dBm</option>`
+            ).join('');
+    } catch (e) {}
+}
+
+function handleFloorplanUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+        const img = new Image();
+        img.onload = () => {
+            floorplanImg = img;
+            redrawHeatmap();
+            document.getElementById('heatmapInstructions').style.display = 'none';
+        };
+        img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function addSignalSample(x, y, signal) {
+    heatmapData.push({ x, y, signal, time: Date.now() });
+    updateHeatmapStats();
+    redrawHeatmap();
+    document.getElementById('heatmapInstructions').style.display = 'none';
+}
+
+function redrawHeatmap() {
+    const canvas = document.getElementById('heatmapCanvas');
+    if (!canvas) return;
+    canvas.width = canvas.clientWidth || 800;
+    canvas.height = canvas.clientHeight || 520;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (floorplanImg) {
+        ctx.drawImage(floorplanImg, 0, 0, w, h);
+        ctx.fillStyle = 'rgba(7, 9, 18, 0.4)';
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    // Draw Heat Gradient spots
+    heatmapData.forEach(pt => {
+        const px = pt.x * w;
+        const py = pt.y * h;
+
+        const norm = Math.max(0, Math.min(1, (pt.signal + 90) / 60)); // -90 (weak) to -30 (strong)
+        const rad = 65;
+
+        const grad = ctx.createRadialGradient(px, py, 5, px, py, rad);
+        const color = norm > 0.65 ? 'rgba(0, 255, 136,' : norm > 0.4 ? 'rgba(255, 204, 0,' : 'rgba(255, 68, 85,';
+
+        grad.addColorStop(0, `${color} 0.75)`);
+        grad.addColorStop(0.5, `${color} 0.3)`);
+        grad.addColorStop(1, `${color} 0)`);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pin marker
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+async function startHeatmapCapture() {
+    const bssid = document.getElementById('heatmapNetwork').value;
+    if (!bssid) { alert('Select a target network first'); return; }
+
+    document.getElementById('stopHeatmapBtn').style.display = 'inline-block';
+    document.getElementById('heatmapStats').style.display = 'block';
+
+    heatmapInterval = setInterval(async () => {
+        try {
+            const resp = await fetch('/api/scan/results');
+            const data = await resp.json();
+            const net = (data.networks || []).find(n => n.bssid === bssid);
+            if (net && net.signal) {
+                addSignalSample(Math.random() * 0.8 + 0.1, Math.random() * 0.8 + 0.1, net.signal);
+            }
+        } catch (e) {}
+    }, 1500);
+}
+
+function stopHeatmapCapture() {
+    if (heatmapInterval) {
+        clearInterval(heatmapInterval);
+        heatmapInterval = null;
+    }
+    document.getElementById('stopHeatmapBtn').style.display = 'none';
+}
+
+function updateHeatmapStats() {
+    if (heatmapData.length === 0) return;
+    const signals = heatmapData.map(d => d.signal);
+    document.getElementById('sampleCount').textContent = heatmapData.length;
+    document.getElementById('minSignal').textContent = Math.min(...signals);
+    document.getElementById('maxSignal').textContent = Math.max(...signals);
+    const avg = signals.reduce((a, b) => a + b, 0) / signals.length;
+    document.getElementById('avgSignal').textContent = avg.toFixed(1);
+    document.getElementById('heatmapStats').style.display = 'block';
+}
+
+function clearHeatmap() {
+    heatmapData = [];
+    document.getElementById('heatmapStats').style.display = 'none';
+    redrawHeatmap();
+    document.getElementById('heatmapInstructions').style.display = 'block';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadNetworks();
+    const canvas = document.getElementById('heatmapCanvas');
+    if (canvas) {
+        canvas.addEventListener('click', async (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width;
+            const y = (e.clientY - rect.top) / rect.height;
+
+            const bssid = document.getElementById('heatmapNetwork').value;
+            let sig = -65;
+            if (bssid) {
+                try {
+                    const resp = await fetch('/api/scan/results');
+                    const data = await resp.json();
+                    const net = (data.networks || []).find(n => n.bssid === bssid);
+                    if (net && net.signal) sig = net.signal;
+                } catch(err) {}
+            }
+            addSignalSample(x, y, sig);
+        });
+    }
+});
+</script>
+{% endblock %}

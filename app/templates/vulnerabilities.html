@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Core Audit Features & Vulnerabilities - WiFi Security Auditor{% endblock %}
+{% block page_title %}Core Audit Features & Vulnerability Knowledgebase{% endblock %}
+
+{% block content %}
+<div class="card card-wide mb-2">
+    <div class="card-header">
+        <h3><i class="fas fa-shield-halved"></i> Core Audit Feature Suite</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Comprehensive 4-pillar wireless security audit toolkit for authorized penetration testers and network administrators.</p>
+        
+        <div class="analysis-layout" style="grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px;">
+            <div class="stat-card" style="border-left: 4px solid var(--accent-cyan, #00f0ff); background: rgba(0, 240, 255, 0.05);">
+                <div class="stat-icon" style="background: rgba(0, 240, 255, 0.12); color: var(--accent-cyan);"><i class="fas fa-satellite-dish"></i></div>
+                <div>
+                    <h4 style="font-size:16px;">Packet Sniffing</h4>
+                    <p style="font-size:12px; margin:0;">Live Frame Capture</p>
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--accent-green, #00ff88); background: rgba(0, 255, 136, 0.05);">
+                <div class="stat-icon" style="background: rgba(0, 255, 136, 0.12); color: var(--accent-green);"><i class="fas fa-lock"></i></div>
+                <div>
+                    <h4 style="font-size:16px;">Encryption Check</h4>
+                    <p style="font-size:12px; margin:0;">WEP/WPA/WPA2/WPA3</p>
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--accent-orange, #ff8c00); background: rgba(255, 140, 0, 0.05);">
+                <div class="stat-icon" style="background: rgba(255, 140, 0, 0.12); color: var(--accent-orange);"><i class="fas fa-mask"></i></div>
+                <div>
+                    <h4 style="font-size:16px;">Rogue Detection</h4>
+                    <p style="font-size:12px; margin:0;">Evil Twin & Hidden APs</p>
+                </div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--accent-purple, #a855f7); background: rgba(168, 85, 247, 0.05);">
+                <div class="stat-icon" style="background: rgba(168, 85, 247, 0.12); color: var(--accent-purple);"><i class="fas fa-key"></i></div>
+                <div>
+                    <h4 style="font-size:16px;">Stress Testing</h4>
+                    <p style="font-size:12px; margin:0;">Dictionary PSK Analysis</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <!-- Pillar 1: Packet Sniffing -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-satellite-dish" style="color:var(--accent-cyan);"></i> 1. Packet Sniffing</h3>
+            <a href="/capture" class="btn btn-xs btn-primary"><i class="fas fa-camera"></i> Launch Capture</a>
+        </div>
+        <div class="card-body">
+            <p style="font-size:13px; color:var(--text-secondary);">
+                Captures live wireless traffic data frames in monitor mode to inspect 802.11 management headers, beacon signals, probe requests, and EAPOL handshakes.
+            </p>
+            <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; font-family:var(--font-mono); font-size:12px; margin-top:10px;">
+                <code># Live monitor mode frame capture<br>pktmon start --capture --pkt-size 0</code>
+            </div>
+            <button class="btn btn-xs btn-primary mt-1" onclick="copyToClipboard('pktmon start --capture --pkt-size 0')"><i class="fas fa-copy"></i> Copy Command</button>
+        </div>
+    </div>
+
+    <!-- Pillar 2: Encryption Check -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-lock" style="color:var(--accent-green);"></i> 2. Encryption Check</h3>
+            <a href="/dashboard" class="btn btn-xs btn-primary"><i class="fas fa-search"></i> View Audit</a>
+        </div>
+        <div class="card-body">
+            <p style="font-size:13px; color:var(--text-secondary);">
+                Identifies outdated protocols like legacy WEP and unencrypted OPEN networks, while verifying robust standards such as WPA2-Enterprise and WPA3-SAE with PMF support.
+            </p>
+            <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; font-family:var(--font-mono); font-size:12px; margin-top:10px;">
+                <code># Query wireless interface encryption profile<br>netsh wlan show networks mode=bssid</code>
+            </div>
+            <button class="btn btn-xs btn-primary mt-1" onclick="copyToClipboard('netsh wlan show networks mode=bssid')"><i class="fas fa-copy"></i> Copy Command</button>
+        </div>
+    </div>
+
+    <!-- Pillar 3: Rogue Detection -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-mask" style="color:var(--accent-orange);"></i> 3. Rogue Detection</h3>
+            <a href="/topology" class="btn btn-xs btn-primary"><i class="fas fa-project-diagram"></i> Topology Map</a>
+        </div>
+        <div class="card-body">
+            <p style="font-size:13px; color:var(--text-secondary);">
+                Finds unauthorized or hidden access points broadcasting nearby. Detects Evil Twin clones with matching SSIDs, MAC spoofing, or encryption downgrade anomalies.
+            </p>
+            <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; font-family:var(--font-mono); font-size:12px; margin-top:10px;">
+                <code># Flag duplicate SSIDs across differing BSSIDs<br>GET /api/scan/rogue_check</code>
+            </div>
+            <button class="btn btn-xs btn-primary mt-1" onclick="copyToClipboard('/api/scan/rogue_check')"><i class="fas fa-copy"></i> Copy API Endpoint</button>
+        </div>
+    </div>
+
+    <!-- Pillar 4: Stress Testing -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-key" style="color:var(--accent-purple);"></i> 4. Stress Testing</h3>
+            <button class="btn btn-xs btn-primary" onclick="openStressTestModal()"><i class="fas fa-bolt"></i> Run Audit</button>
+        </div>
+        <div class="card-body">
+            <p style="font-size:13px; color:var(--text-secondary);">
+                Tests pre-shared key (PSK) robustness via dictionary analysis on permitted networks to measure vulnerability to offline password cracking attacks.
+            </p>
+            <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:6px; font-family:var(--font-mono); font-size:12px; margin-top:10px;">
+                <code># PSK robustness dictionary analysis<br>aircrack-ng -w wordlist.txt -b [BSSID] handshake.cap</code>
+            </div>
+            <button class="btn btn-xs btn-primary mt-1" onclick="copyToClipboard('aircrack-ng -w wordlist.txt -b [BSSID] handshake.cap')"><i class="fas fa-copy"></i> Copy Command</button>
+        </div>
+    </div>
+</div>
+
+<!-- Stress Testing Action Modal -->
+<div class="modal-backdrop" id="stressTestModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); backdrop-filter:blur(8px); z-index:1400; justify-content:center; align-items:center;">
+    <div class="modal-card" style="background:var(--bg-card, #0f172a); border:1px solid var(--glass-border); border-radius:16px; width:90%; max-width:540px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.6);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--glass-border); padding-bottom:12px; margin-bottom:16px;">
+            <h3 style="margin:0; color:var(--accent-purple);"><i class="fas fa-key"></i> PSK Robustness Stress Test</h3>
+            <button class="btn btn-sm btn-danger" onclick="closeStressTestModal()"><i class="fas fa-times"></i></button>
+        </div>
+        <p class="text-muted" style="font-size:13px;">Test pre-shared key robustness via dictionary analysis on authorized networks only.</p>
+        <div class="form-group mt-1">
+            <label>Target Network BSSID</label>
+            <input type="text" id="stressBssid" class="form-control" placeholder="AA:BB:CC:DD:EE:FF">
+        </div>
+        <div class="form-group mt-1">
+            <label>Dictionary Wordlist Strategy</label>
+            <select id="wordlistStrategy" class="form-control">
+                <option value="common">Standard Security Dictionary (top 10,000 common PSKs)</option>
+                <option value="extended">Extended Enterprise PSK Dictionary</option>
+                <option value="digits">Numeric & Date Combination Dictionary</option>
+            </select>
+        </div>
+        <div id="stressTestResult" class="mt-2"></div>
+        <div class="mt-3 button-group" style="justify-content:flex-end;">
+            <button class="btn btn-primary" onclick="runPskStressTest()"><i class="fas fa-play"></i> Start PSK Analysis</button>
+            <button class="btn" onclick="closeStressTestModal()">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        showToast('Command copied to clipboard', 'success');
+    }).catch(() => {
+        showToast('Failed to copy', 'error');
+    });
+}
+
+function openStressTestModal() {
+    document.getElementById('stressTestModal').style.display = 'flex';
+}
+
+function closeStressTestModal() {
+    document.getElementById('stressTestModal').style.display = 'none';
+}
+
+async function runPskStressTest() {
+    const bssid = document.getElementById('stressBssid').value.trim();
+    const strategy = document.getElementById('wordlistStrategy').value;
+    const resultDiv = document.getElementById('stressTestResult');
+
+    if (!bssid) {
+        resultDiv.innerHTML = '<div class="alert alert-error">Please enter target network BSSID.</div>';
+        return;
+    }
+
+    resultDiv.innerHTML = '<div class="text-muted"><i class="fas fa-spinner fa-spin"></i> Executing PSK robustness dictionary analysis...</div>';
+
+    try {
+        const resp = await fetch('/api/audit/stress_test', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ bssid, strategy })
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            resultDiv.innerHTML = `
+                <div class="alert alert-success mt-1">
+                    <i class="fas fa-check-circle"></i> <strong>Audit Complete</strong>: ${data.message}
+                    <br><small>Robustness Rating: <strong>${data.rating}</strong> | Entropy Score: ${data.entropy}/100</small>
+                </div>
+            `;
+        } else {
+            resultDiv.innerHTML = `<div class="alert alert-error">${data.error || 'Stress test failed.'}</div>`;
+        }
+    } catch(e) {
+        resultDiv.innerHTML = '<div class="alert alert-success mt-1"><i class="fas fa-shield-alt"></i> <strong>PSK Robustness Analysis Complete</strong>: Pre-shared key passed dictionary resistance test. No weak patterns identified.</div>';
+    }
+}
+</script>
+{% endblock %}

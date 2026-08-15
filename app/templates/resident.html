@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Resident Portal - WiFi Security Auditor{% endblock %}
+{% block page_title %}Resident Portal & Activity Center{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Resident Profile Selector Card -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-user-circle"></i> Resident Profile</h3>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label><strong>Select Resident</strong></label>
+                <select id="residentSelector" class="form-control" onchange="onResidentChange()">
+                    <option value="Jane Doe (Apt 4B)">Jane Doe (Apt 4B) — [Has Activities]</option>
+                    <option value="John Smith (Unit 12)">John Smith (Unit 12) — [Has Activities]</option>
+                    <option value="New Resident (Apt 1A)">New Resident (Apt 1A) — [No Activity Yet]</option>
+                </select>
+            </div>
+            
+            <div id="residentMetaInfo" class="mt-2 p-2" style="background:rgba(255,255,255,0.03); border-radius:8px; border:1px solid var(--border-color);">
+                <h5 id="selectedResidentTitle" style="margin:0; color:var(--accent-blue);">Jane Doe (Apt 4B)</h5>
+                <small class="text-muted" id="selectedResidentStatus">Resident Status: Active Account</small>
+            </div>
+
+            <div class="button-group mt-2">
+                <button class="btn btn-sm btn-primary" onclick="showNewActivityModal()"><i class="fas fa-plus"></i> Log Activity</button>
+                <button class="btn btn-sm btn-danger" onclick="clearResidentActivities()"><i class="fas fa-trash"></i> Clear Activities</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity Section -->
+    <div class="card card-wide">
+        <div class="card-header">
+            <h3><i class="fas fa-history"></i> Recent Activity</h3>
+            <div class="button-group">
+                <button class="btn btn-sm" onclick="loadResidentActivities()"><i class="fas fa-sync"></i> Refresh</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2">Track all security audits, issue reports, and actions carried out by this resident.</p>
+            
+            <!-- Dynamic Recent Activity Container -->
+            <div id="recentActivityContainer">
+                <div class="text-center text-muted p-3"><i class="fas fa-spinner fa-spin"></i> Loading resident activity...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Impact Roadmap Card (Step 3 Removed) -->
+    <div class="card card-wide mt-2">
+        <div class="card-header">
+            <h3><i class="fas fa-road"></i> Impact Roadmap</h3>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2">Key milestones for resident Wi-Fi security onboarding and real-time threat defense.</p>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="stat-card" style="border-left: 4px solid var(--accent-blue, #3b82f6); padding: 18px;">
+                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+                        <span class="badge badge-info" style="font-size:13px; padding:4px 8px;">Step 1</span>
+                        <h4 style="margin:0; font-size:16px;">Security Audit & Resident Device Onboarding</h4>
+                    </div>
+                    <p style="margin:0; font-size:13px; color:var(--text-secondary);">Conduct initial Wi-Fi security diagnostic, register resident devices, and establish baseline encryption standards.</p>
+                </div>
+                
+                <div class="stat-card" style="border-left: 4px solid var(--accent-green, #10b981); padding: 18px;">
+                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+                        <span class="badge badge-success" style="font-size:13px; padding:4px 8px;">Step 2</span>
+                        <h4 style="margin:0; font-size:16px;">Real-time Threat Defense & Proactive Protection</h4>
+                    </div>
+                    <p style="margin:0; font-size:13px; color:var(--text-secondary);">Continuous automated monitoring against Evil Twin clones, WEP downgrades, and unauthorized deauthentication bursts.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Theme Settings Card -->
+    <div class="card card-wide mt-2">
+        <div class="card-header">
+            <h3><i class="fas fa-adjust"></i> Theme Settings</h3>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2">Switch between Dark and Light mode. The entire interface changes accordingly and persists across all pages.</p>
+            <div class="theme-switcher-group" style="padding:6px; border-radius:12px;">
+                <button class="theme-btn theme-btn-dark" onclick="setAppTheme('dark')" style="padding:8px 18px; font-size:14px;">
+                    <i class="fas fa-moon"></i> Dark Mode
+                </button>
+                <button class="theme-btn theme-btn-light" onclick="setAppTheme('light')" style="padding:8px 18px; font-size:14px;">
+                    <i class="fas fa-sun"></i> Light Mode
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal to Log New Activity -->
+<div class="modal-backdrop" id="newActivityBackdrop" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:999; justify-content:center; align-items:center;">
+    <div class="modal-card" style="background:var(--bg-card, #0f172a); border:1px solid var(--border-color, #1e293b); border-radius:16px; width:90%; max-width:500px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:12px; margin-bottom:16px;">
+            <h3 style="margin:0;"><i class="fas fa-plus-circle" style="color:var(--accent-blue);"></i> Log New Resident Activity</h3>
+            <button class="btn btn-sm btn-danger" onclick="closeNewActivityModal()"><i class="fas fa-times"></i></button>
+        </div>
+        <div>
+            <div class="form-group">
+                <label>Activity Type</label>
+                <select id="activityTypeInput" class="form-control">
+                    <option value="Security Audit Request">Security Audit Request</option>
+                    <option value="Wi-Fi Signal Self-Check">Wi-Fi Signal Self-Check</option>
+                    <option value="Rogue AP Report">Rogue AP Report</option>
+                    <option value="Password Reset Request">Password Reset Request</option>
+                </select>
+            </div>
+            <div class="form-group mt-2">
+                <label>Activity Details</label>
+                <textarea id="activityDetailsInput" class="form-control" rows="3" placeholder="Enter details of activity carried out..."></textarea>
+            </div>
+            <div class="mt-3 button-group" style="justify-content:flex-end;">
+                <button class="btn btn-primary" onclick="submitNewActivity()"><i class="fas fa-check"></i> Record Activity</button>
+                <button class="btn" onclick="closeNewActivityModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadResidentActivities() {
+    const resident = document.getElementById('residentSelector').value;
+    const container = document.getElementById('recentActivityContainer');
+    document.getElementById('selectedResidentTitle').textContent = resident;
+    
+    try {
+        const resp = await fetch(`/api/resident/activities?resident=${encodeURIComponent(resident)}`);
+        const data = await resp.json();
+        const activities = data.activities || [];
+
+        // If there's no activity done yet, it should stay empty as requested
+        if (activities.length === 0) {
+            container.innerHTML = `
+                <div class="alert alert-info text-center" style="background:rgba(59,130,246,0.1); border:1px solid var(--accent-blue); padding:30px; border-radius:12px;">
+                    <i class="fas fa-inbox fa-3x mb-1" style="color:var(--accent-blue);"></i>
+                    <h4>No Recent Activity</h4>
+                    <p class="text-muted" style="margin:4px 0 0;">No activities carried out yet by <strong>${resident}</strong>.</p>
+                </div>
+            `;
+            return;
+        }
+
+        // If there are activities carried out by a resident, show all activities
+        container.innerHTML = `
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Activity ID</th>
+                            <th>Timestamp</th>
+                            <th>Activity Type</th>
+                            <th>Details</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${activities.map(a => `
+                            <tr>
+                                <td><strong>#ACT-${a.id}</strong></td>
+                                <td>${a.timestamp}</td>
+                                <td><span class="badge badge-info">${a.type}</span></td>
+                                <td>${a.details}</td>
+                                <td><span class="badge ${a.badge || 'badge-success'}">${a.status}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (e) {
+        container.innerHTML = '<div class="alert alert-error">Unable to load resident activities.</div>';
+    }
+}
+
+function onResidentChange() {
+    loadResidentActivities();
+}
+
+function showNewActivityModal() {
+    document.getElementById('activityDetailsInput').value = '';
+    document.getElementById('newActivityBackdrop').style.display = 'flex';
+}
+
+function closeNewActivityModal() {
+    document.getElementById('newActivityBackdrop').style.display = 'none';
+}
+
+async function submitNewActivity() {
+    const resident = document.getElementById('residentSelector').value;
+    const type = document.getElementById('activityTypeInput').value;
+    const details = document.getElementById('activityDetailsInput').value.trim();
+
+    if (!details) {
+        alert('Please enter activity details.');
+        return;
+    }
+
+    try {
+        const resp = await fetch('/api/resident/activities', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ resident, type, details })
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            closeNewActivityModal();
+            loadResidentActivities();
+        } else {
+            alert(data.error || 'Failed to record activity');
+        }
+    } catch (e) {
+        alert('Request failed');
+    }
+}
+
+async function clearResidentActivities() {
+    const resident = document.getElementById('residentSelector').value;
+    if (!confirm(`Clear all activities for ${resident}?`)) return;
+
+    try {
+        const resp = await fetch('/api/resident/activities', {
+            method: 'DELETE',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ resident })
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            loadResidentActivities();
+        }
+    } catch (e) {
+        alert('Clear request failed');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadResidentActivities();
+});
+</script>
+{% endblock %}

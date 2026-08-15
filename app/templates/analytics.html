@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Signal Analytics - WiFi Security Auditor{% endblock %}
+{% block page_title %}Signal Telemetry & RSSI Trend Analytics{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-chart-line"></i> Real-Time Signal Strength (RSSI) Trends</h3>
+        <button class="btn btn-sm" onclick="loadAnalytics()"><i class="fas fa-sync"></i> Refresh Data</button>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Live RSSI signal telemetry monitoring across detected Access Points.</p>
+        <div style="height: 320px; position: relative;">
+            <canvas id="signalTrendChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid mt-2">
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-broadcast-tower"></i> Channel Distribution</h3>
+        </div>
+        <div class="card-body">
+            <div style="height: 240px; position: relative;">
+                <canvas id="channelDistChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-signal"></i> Active AP Signal Telemetry</h3>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Target SSID</th>
+                            <th>BSSID</th>
+                            <th>RSSI</th>
+                            <th>Quality</th>
+                        </tr>
+                    </thead>
+                    <tbody id="telemetryTableBody">
+                        <tr><td colspan="4" class="text-center">Loading signal telemetry...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let trendChartInstance = null;
+let channelChartInstance = null;
+
+async function loadAnalytics() {
+    try {
+        const resp = await fetch('/api/analytics/data');
+        const data = await resp.json();
+
+        if (data.status === 'success') {
+            renderTrendChart(data.signal_trends || []);
+            renderChannelChart(data.channels || {});
+            renderTelemetryTable(data.signal_trends || []);
+        }
+    } catch (e) {
+        console.error('Failed to load analytics', e);
+    }
+}
+
+function renderTrendChart(trends) {
+    const ctx = document.getElementById('signalTrendChart')?.getContext('2d');
+    if (!ctx) return;
+
+    if (trendChartInstance) trendChartInstance.destroy();
+
+    const colors = ['#00ff88', '#00f0ff', '#a855f7', '#ffb703', '#ff3366'];
+    const datasets = trends.map((t, idx) => ({
+        label: t.ssid || t.bssid,
+        data: t.trend,
+        borderColor: colors[idx % colors.length],
+        backgroundColor: colors[idx % colors.length] + '22',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3
+    }));
+
+    trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: ['10s ago', '9s ago', '8s ago', '7s ago', '6s ago', '5s ago', '4s ago', '3s ago', '2s ago', 'Now'],
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { ticks: { color: '#94a3b8' } },
+                y: { ticks: { color: '#94a3b8' }, title: { display: true, text: 'Signal (dBm)', color: '#94a3b8' } }
+            },
+            plugins: { legend: { position: 'top', labels: { color: '#e2e8f0' } } }
+        }
+    });
+}
+
+function renderChannelChart(channels) {
+    const ctx = document.getElementById('channelDistChart')?.getContext('2d');
+    if (!ctx) return;
+
+    if (channelChartInstance) channelChartInstance.destroy();
+
+    const labels = Object.keys(channels).sort((a,b) => (parseInt(a)||0) - (parseInt(b)||0));
+    const counts = labels.map(l => channels[l]);
+
+    channelChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels.map(l => 'Channel ' + l),
+            datasets: [{
+                label: 'APs per Channel',
+                data: counts,
+                backgroundColor: 'rgba(0, 240, 255, 0.6)',
+                borderColor: '#00f0ff',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { ticks: { color: '#94a3b8' } },
+                y: { ticks: { color: '#94a3b8', stepSize: 1 } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+function renderTelemetryTable(trends) {
+    const tbody = document.getElementById('telemetryTableBody');
+    if (!tbody) return;
+
+    if (trends.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center">No active telemetry available. Run a scan.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = trends.map(t => {
+        const sig = t.current_signal;
+        const badgeCls = sig >= -55 ? 'badge-success' : sig >= -70 ? 'badge-info' : 'badge-warning';
+        const label = sig >= -55 ? 'Excellent' : sig >= -70 ? 'Fair' : 'Weak';
+        return `
+            <tr>
+                <td><strong>${t.ssid}</strong></td>
+                <td><code>${t.bssid}</code></td>
+                <td><span class="signal-dots ${sig >= -50 ? 'sig-strong' : sig >= -70 ? 'sig-medium' : 'sig-weak'}"></span> ${sig} dBm</td>
+                <td><span class="badge ${badgeCls}">${label}</span></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadAnalytics();
+    setInterval(loadAnalytics, 5000);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Runtime data (DBs, keys, captures, reports)
+users.db
+*.db
+app/data/
+app/data/*
+!app/data/.gitkeep
+
+# Secrets
+.env
+.env.local
+
+# Backups / duplicates inside the project folder
+app - Copy/
+.pytest_cache - Copy/
+
+# Test artifacts
+htmlcov/
+.coverage
+.pytest_cache
+
+# Vercel
+.vercel/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Junk
+*.log

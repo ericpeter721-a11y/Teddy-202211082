@@ -1,0 +1,480 @@
+{% extends "base.html" %}
+{% block title %}Stitch Remix Dashboard - WiFi Security Auditor{% endblock %}
+{% block page_title %}Google Stitch Remix Command Dashboard{% endblock %}
+
+{% block content %}
+<!-- Google Stitch Remix Telemetry Hero Header -->
+<div class="telemetry-hero" style="border-top: 3px solid var(--romer-indigo); background: linear-gradient(135deg, rgba(13, 20, 38, 0.95), rgba(6, 8, 19, 0.98));">
+    <div class="telem-topbar" style="align-items: center;">
+        <div style="display:flex; align-items:center; gap:20px;">
+            <!-- Health Score Gauge Ring -->
+            <div style="position:relative; width:64px; height:64px; display:flex; align-items:center; justify-content:center;">
+                <svg width="64" height="64" viewBox="0 0 36 36" style="transform: rotate(-90deg);">
+                    <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="3.5" />
+                    <path id="healthScoreRing" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--accent-green, #00ff88)" stroke-width="3.5" stroke-dasharray="100, 100" />
+                </svg>
+                <div style="position:absolute; text-align:center;">
+                    <span id="healthScoreValue" style="font-family:var(--font-display); font-size:16px; font-weight:700; color:var(--text-primary);">100</span>
+                    <span style="font-size:9px; display:block; color:var(--text-muted); margin-top:-3px;">HEALTH</span>
+                </div>
+            </div>
+            <div>
+                <h3 style="margin:0; font-size:20px; font-weight:700; color:var(--text-primary);">Google Stitch Remix Control Center</h3>
+                <p class="text-muted" style="margin:2px 0 0; font-size:13px;">Real-time wireless security auditing & AI-native telemetry feed</p>
+            </div>
+        </div>
+
+        <!-- Scan Controls & Launcher Buttons -->
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button id="startScanBtn" class="btn btn-primary" onclick="startScan()"><i class="fas fa-play"></i> Start Scan</button>
+            <button class="btn btn-danger" onclick="stopScan()"><i class="fas fa-stop"></i> Stop</button>
+            <button class="btn" onclick="toggleCmdPalette()"><kbd>Ctrl + K</kbd> Commands</button>
+            <button class="btn" onclick="toggleAiCopilot()" style="background:rgba(80, 216, 233, 0.15); border-color:var(--accent-cyan); color:var(--accent-cyan);"><i class="fas fa-robot"></i> Ask AI</button>
+        </div>
+    </div>
+
+    <!-- Core Telemetry Metrics Bar -->
+    <div class="telem-metrics" style="margin-top:16px;">
+        <div class="telem-metric">
+            <span class="telem-label"><i class="fas fa-satellite-dish" style="color:var(--accent-cyan);"></i> Active Scan Networks</span>
+            <span class="telem-value big" id="telemNetworks">0</span>
+        </div>
+        <div class="telem-metric">
+            <span class="telem-label"><i class="fas fa-users" style="color:var(--accent-green);"></i> Connected Clients</span>
+            <span class="telem-value big" id="telemClients">0</span>
+        </div>
+        <div class="telem-metric">
+            <span class="telem-label"><i class="fas fa-exclamation-triangle" style="color:var(--accent-red);"></i> Security Threats</span>
+            <span class="telem-value big" id="telemAlerts">0</span>
+        </div>
+        <div class="telem-metric">
+            <span class="telem-label"><i class="fas fa-signal" style="color:var(--accent-yellow);"></i> Mean Signal (RSSI)</span>
+            <span class="telem-value big"><span id="telemSignal">—</span> <span style="font-size:12px;color:var(--text-muted);">dBm</span></span>
+        </div>
+    </div>
+</div>
+
+<!-- Rogue AP Banner Container -->
+<div id="rogueApAlertContainer"></div>
+
+<!-- 4 Core Audit Features Quick Telemetry Strip -->
+<div class="analysis-layout" style="grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px;">
+    <div class="stat-card" style="border-left: 4px solid var(--accent-cyan, #00f0ff);">
+        <div class="stat-icon" style="background: rgba(0, 240, 255, 0.12); color: var(--accent-cyan);"><i class="fas fa-satellite-dish"></i></div>
+        <div>
+            <h4 style="font-size:15px;">1. Packet Sniffing</h4>
+            <p style="font-size:12px; margin:0;"><a href="/capture" style="color:var(--accent-cyan); text-decoration:none;">Live Monitor Mode &rarr;</a></p>
+        </div>
+    </div>
+    <div class="stat-card" style="border-left: 4px solid var(--accent-green, #00ff88);">
+        <div class="stat-icon" style="background: rgba(0, 255, 136, 0.12); color: var(--accent-green);"><i class="fas fa-lock"></i></div>
+        <div>
+            <h4 style="font-size:15px;">2. Encryption Check</h4>
+            <p style="font-size:12px; margin:0;">WEP / WPA / WPA2 / WPA3</p>
+        </div>
+    </div>
+    <div class="stat-card" style="border-left: 4px solid var(--accent-orange, #ff8c00);">
+        <div class="stat-icon" style="background: rgba(255, 140, 0, 0.12); color: var(--accent-orange);"><i class="fas fa-mask"></i></div>
+        <div>
+            <h4 style="font-size:15px;">3. Rogue Detection</h4>
+            <p style="font-size:12px; margin:0;"><a href="/topology" style="color:var(--accent-orange); text-decoration:none;">Evil Twin Monitor &rarr;</a></p>
+        </div>
+    </div>
+    <div class="stat-card" style="border-left: 4px solid var(--accent-purple, #a855f7);">
+        <div class="stat-icon" style="background: rgba(168, 85, 247, 0.12); color: var(--accent-purple);"><i class="fas fa-key"></i></div>
+        <div>
+            <h4 style="font-size:15px;">4. Stress Testing</h4>
+            <p style="font-size:12px; margin:0;"><a href="/vulnerabilities" style="color:var(--accent-purple); text-decoration:none;">PSK Analysis &rarr;</a></p>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <!-- Main Live Networks Table Card -->
+    <div class="card card-wide">
+        <div class="card-header">
+            <h3><i class="fas fa-network-wired"></i> Operation Center — Live Network Telemetry</h3>
+            <div id="scanPulseBadge" class="pulse-indicator" style="display:none;">
+                <span class="pulse-dot"></span> SCANNING ACTIVE
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="scan-summary">
+                <div>
+                    <h4 id="scanStatus">Idle</h4>
+                    <p class="text-muted" id="scanMessage">Waiting for scan activation.</p>
+                </div>
+                <div class="scan-metrics">
+                    <div><strong id="networkCount">0</strong> networks</div>
+                    <div><strong id="clientCount">0</strong> clients</div>
+                    <div><strong id="alertCount">0</strong> alerts</div>
+                </div>
+            </div>
+
+            <div class="filter-bar" style="margin-top:14px;">
+                <input type="text" id="searchNetwork" class="form-control" placeholder="Filter by SSID, BSSID or Vendor...">
+
+                <select id="signalFilter" class="form-control">
+                    <option value="all">All Signal Strengths</option>
+                    <option value="strong">Strong (&ge; -50 dBm)</option>
+                    <option value="medium">Medium (-50 to -70 dBm)</option>
+                    <option value="weak">Weak (&lt; -70 dBm)</option>
+                </select>
+            </div>
+
+            <div class="table-container" style="max-height: 380px;">
+                <table class="data-table" id="networksTable">
+                    <thead>
+                        <tr>
+                            <th>SSID</th>
+                            <th>BSSID</th>
+                            <th>Channel</th>
+                            <th>Signal</th>
+                            <th>Encryption</th>
+                            <th>Vendor</th>
+                            <th>Risk Tier</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="networksTableBody">
+                        <tr><td colspan="8" class="text-center">No scan data available. Click "Start Scan".</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Risk & Performance Posture Charts Card -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-chart-pie"></i> Risk Posture & Channel Congestion</h3>
+        </div>
+        <div class="card-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; min-height: 220px;">
+                <div>
+                    <h5 class="text-center text-muted mb-1" style="font-size:12px;">Risk Level Distribution</h5>
+                    <div style="height: 180px; position:relative;">
+                        <canvas id="riskChart"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <h5 class="text-center text-muted mb-1" style="font-size:12px;">Channel Congestion</h5>
+                    <div style="height: 180px; position:relative;">
+                        <canvas id="channelChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Risk Tally Cards -->
+            <div class="analysis-layout mt-2">
+                <div class="stat-card summary-critical">
+                    <div class="stat-icon"><i class="fas fa-skull-crossbones"></i></div>
+                    <div>
+                        <h4 id="criticalCount">0</h4>
+                        <p>Critical</p>
+                    </div>
+                </div>
+                <div class="stat-card summary-high">
+                    <div class="stat-icon"><i class="fas fa-exclamation-circle"></i></div>
+                    <div>
+                        <h4 id="highCount">0</h4>
+                        <p>High</p>
+                    </div>
+                </div>
+                <div class="stat-card summary-medium">
+                    <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div>
+                        <h4 id="mediumCount">0</h4>
+                        <p>Medium</p>
+                    </div>
+                </div>
+                <div class="stat-card summary-low">
+                    <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                    <div>
+                        <h4 id="lowCount">0</h4>
+                        <p>Low/Safe</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Alerts & AI Recommendations Card -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-shield-alt"></i> Security Alerts & AI Recommendations</h3>
+        </div>
+        <div class="card-body" id="alertsList">
+            <div class="alerts-list">
+                <div class="alert alert-success"><i class="fas fa-check-circle"></i> No active security alerts. System operating normally.</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let lastScanMessage = '';
+let lastToastTime = 0;
+
+let riskChartInstance = null;
+let channelChartInstance = null;
+
+function updateDashboard(data) {
+    const networks = data.networks || [];
+    const clients = data.clients || {};
+    const alerts = data.alerts || [];
+
+    const isRunning = !!data.scan_running;
+    document.getElementById('scanStatus').textContent = isRunning ? 'Scanning Active' : 'Idle';
+    const pulseBadge = document.getElementById('scanPulseBadge');
+    if (pulseBadge) pulseBadge.style.display = isRunning ? 'inline-flex' : 'none';
+
+    const clientTotal = Object.values(clients).flat().length;
+    document.getElementById('networkCount').textContent = networks.length;
+    document.getElementById('clientCount').textContent = clientTotal;
+    document.getElementById('alertCount').textContent = alerts.length;
+
+    // Telemetry Hero Values
+    const setTelem = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTelem('telemNetworks', networks.length);
+    setTelem('telemClients', clientTotal);
+    setTelem('telemAlerts', alerts.length);
+
+    const signals = networks.map(n => Number(n.signal)).filter(s => !Number.isNaN(s));
+    const meanRssi = signals.length ? Math.round(signals.reduce((a, b) => a + b, 0) / signals.length) : null;
+    setTelem('telemSignal', meanRssi === null ? '—' : meanRssi);
+
+    // Calculate Health Score (100 - weighted risk score)
+    const critical = networks.filter(n => n.risk_tier === 'CRITICAL').length;
+    const high = networks.filter(n => n.risk_tier === 'HIGH').length;
+    const medium = networks.filter(n => n.risk_tier === 'MEDIUM').length;
+    const low = networks.filter(n => !n.risk_tier || n.risk_tier === 'LOW' || n.risk_tier === 'SAFE').length;
+
+    const penalty = (critical * 25) + (high * 12) + (medium * 5);
+    const healthScore = Math.max(10, Math.min(100, 100 - penalty));
+
+    const healthVal = document.getElementById('healthScoreValue');
+    const healthRing = document.getElementById('healthScoreRing');
+    if (healthVal) healthVal.textContent = healthScore;
+    if (healthRing) {
+        healthRing.setAttribute('stroke-dasharray', `${healthScore}, 100`);
+        healthRing.setAttribute('stroke', healthScore >= 80 ? '#00ff88' : healthScore >= 50 ? '#ffb703' : '#ff3366');
+    }
+
+    checkRogueAps();
+
+    const msgEl = document.getElementById('scanMessage');
+    if (data.scan_message) {
+        msgEl.textContent = data.scan_message;
+        const now = Date.now();
+        if (data.scan_message !== lastScanMessage && now - lastToastTime > 3000) {
+            const isError = data.scan_message.includes('error') || data.scan_message.includes('Error');
+            const isSuccess = data.scan_message.includes('started') || data.scan_message.includes('stopped');
+            if (isError) showToast(data.scan_message, 'error', 5000);
+            else if (isSuccess) showToast(data.scan_message, 'success', 3000);
+            lastToastTime = now;
+        }
+        lastScanMessage = data.scan_message;
+    }
+
+    // Render Networks Table
+    const tbody = document.getElementById('networksTableBody');
+    if (networks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center">No scan data available. Click "Start Scan".</td></tr>';
+    } else {
+        tbody.innerHTML = networks.map(net => {
+            const signalClass = net.signal >= -50 ? 'sig-strong' : net.signal >= -70 ? 'sig-medium' : 'sig-weak';
+            const tier = net.risk_tier || 'SAFE';
+            const tierBadge = tier === 'CRITICAL' ? 'badge-danger' : tier === 'HIGH' ? 'badge-warning' : tier === 'MEDIUM' ? 'badge-info' : 'badge-success';
+            return `
+                <tr>
+                    <td><strong>${net.ssid || '<em>Hidden</em>'}</strong></td>
+                    <td><code>${net.bssid}</code></td>
+                    <td>${net.channel}</td>
+                    <td><span class="signal-dots ${signalClass}"></span> ${net.signal} dBm</td>
+                    <td>${net.encryption}</td>
+                    <td>${net.vendor || 'Unknown'}</td>
+                    <td><span class="badge ${tierBadge}">${tier} (${net.risk_score || 0})</span></td>
+                    <td>
+                        <button class="btn btn-xs" onclick="sendAiPrompt('Analyze security risk for BSSID ${net.bssid}')"><i class="fas fa-robot"></i></button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // Render Security Alerts
+    const alertsHtml = alerts.length ? alerts.map(alert => {
+        const cls = alert.type === 'warning' ? 'error' : alert.type;
+        const icon = alert.type === 'error' ? 'fa-skull-crossbones' : alert.type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
+        return `<div class="alert alert-${cls}"><i class="fas ${icon}"></i> ${alert.message}</div>`;
+    }).join('') : '<div class="alert alert-success"><i class="fas fa-check-circle"></i> No active security alerts. System operating normally.</div>';
+    document.getElementById('alertsList').innerHTML = `<div class="alerts-list">${alertsHtml}</div>`;
+
+    document.getElementById('criticalCount').textContent = critical;
+    document.getElementById('highCount').textContent = high;
+    document.getElementById('mediumCount').textContent = medium;
+    document.getElementById('lowCount').textContent = low;
+
+    // Render Risk Doughnut Chart
+    if (typeof Chart !== 'undefined') {
+        const ctxRisk = document.getElementById('riskChart')?.getContext('2d');
+        if (ctxRisk) {
+            if (riskChartInstance) riskChartInstance.destroy();
+            riskChartInstance = new Chart(ctxRisk, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low/Safe'],
+                    datasets: [{
+                        data: [critical, high, medium, low],
+                        backgroundColor: ['#ff3366', '#ffb703', '#a855f7', '#00ff88'],
+                        borderColor: '#0f172a',
+                        borderWidth: 2
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } } } }
+            });
+        }
+
+        // Render Channel Bar Chart
+        const ctxChan = document.getElementById('channelChart')?.getContext('2d');
+        if (ctxChan) {
+            const chanMap = {};
+            networks.forEach(n => {
+                const c = n.channel || 'Unk';
+                chanMap[c] = (chanMap[c] || 0) + 1;
+            });
+            const chanLabels = Object.keys(chanMap).sort((a,b) => (parseInt(a)||0)-(parseInt(b)||0));
+            const chanData = chanLabels.map(l => chanMap[l]);
+
+            if (channelChartInstance) channelChartInstance.destroy();
+            channelChartInstance = new Chart(ctxChan, {
+                type: 'bar',
+                data: {
+                    labels: chanLabels.map(l => 'Ch ' + l),
+                    datasets: [{
+                        label: 'AP Count',
+                        data: chanData,
+                        backgroundColor: 'rgba(0, 240, 255, 0.7)',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+                        y: { ticks: { color: '#94a3b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.04)' } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    }
+}
+
+async function refreshDashboard() {
+    try {
+        const resp = await fetch('/api/scan/results');
+        const data = await resp.json();
+        updateDashboard(data);
+    } catch (e) {
+        console.error('Dashboard load failure', e);
+    }
+}
+
+function startScan() {
+    const btn = document.getElementById('startScanBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Starting...';
+    btn.disabled = true;
+    fetch('/api/scan/start', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            showToast(data.message || 'Scan started', 'success');
+            refreshDashboard();
+        })
+        .catch(() => showToast('Unable to start scan', 'error'))
+        .finally(() => { btn.innerHTML = orig; btn.disabled = false; });
+}
+
+function stopScan() {
+    fetch('/api/scan/stop', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            showToast(data.message || 'Scan stopped', 'info');
+            refreshDashboard();
+        })
+        .catch(() => showToast('Unable to stop scan', 'error'));
+}
+
+document.getElementById('searchNetwork').addEventListener('input', (e) => {
+    const query = e.target.value.toLowerCase();
+    document.querySelectorAll('#networksTableBody tr').forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query) ? '' : 'none';
+    });
+});
+
+document.getElementById('signalFilter').addEventListener('change', (e) => {
+    const filter = e.target.value;
+    document.querySelectorAll('#networksTableBody tr').forEach(row => {
+        const signalText = row.querySelector('td:nth-child(4)')?.textContent || '';
+        const signal = parseInt(signalText, 10);
+        let show = true;
+        if (filter === 'strong') show = signal >= -50;
+        if (filter === 'medium') show = signal < -50 && signal >= -70;
+        if (filter === 'weak') show = signal < -70;
+        row.style.display = show ? '' : 'none';
+    });
+});
+
+async function checkRogueAps() {
+    try {
+        const resp = await fetch('/api/scan/rogue_check');
+        const data = await resp.json();
+        const container = document.getElementById('rogueApAlertContainer');
+        if (!container) return;
+
+        if (data.status === 'success' && data.rogue_aps && data.rogue_aps.length > 0) {
+            const items = data.rogue_aps.map(r => `
+                <div class="rogue-banner">
+                    <div class="rogue-banner-icon"><i class="fas fa-biohazard"></i></div>
+                    <div>
+                        <strong style="color:var(--accent-red); font-size:15px;">POSSIBLE ROGUE AP / EVIL TWIN DETECTED</strong>
+                        <p style="margin:4px 0 0; color:var(--text-primary); font-size:13px;">
+                            SSID <strong>"${r.ssid}"</strong> is being broadcast by <strong>${r.count} different BSSIDs</strong> (${r.bssids.join(', ')}).
+                            ${r.suspicious ? '⚠️ Encryption or vendor mismatch detected!' : ''}
+                        </p>
+                    </div>
+                </div>
+            `).join('');
+            container.innerHTML = items;
+        } else {
+            container.innerHTML = '';
+        }
+    } catch (e) {}
+}
+
+wsClient.on('scan_update', updateDashboard);
+
+let pollInterval = null;
+function startPolling() {
+    if (pollInterval) return;
+    pollInterval = setInterval(refreshDashboard, 3000);
+}
+function stopPolling() {
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+}
+
+wsClient.on('connect', () => { stopPolling(); });
+wsClient.on('disconnect', () => { startPolling(); });
+
+window.addEventListener('DOMContentLoaded', () => {
+    refreshDashboard();
+    setTimeout(() => { if (!wsClient.connected) startPolling(); }, 3000);
+});
+</script>
+{% endblock %}

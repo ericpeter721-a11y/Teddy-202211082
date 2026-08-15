@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Setup 2FA - WiFi Security Auditor{% endblock %}
+{% block page_title %}Two-Factor Authentication{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-shield-alt"></i> Two-Factor Authentication Setup</h3>
+    </div>
+    <div class="card-body">
+        <div id="faStatus">
+            <div class="text-center"><i class="fas fa-spinner fa-spin"></i> Loading...</div>
+        </div>
+
+        <div id="faSetup" style="display:none;">
+            <div class="alert alert-success">
+                <i class="fas fa-info-circle"></i>
+                Scan the QR code below with your authenticator app (Google Authenticator, Authy, etc.).
+            </div>
+            <div class="text-center mt-2" id="qrcodeContainer">
+                <div id="qrcode" style="display:inline-block;background:white;padding:20px;border-radius:12px;"></div>
+            </div>
+            <div class="text-center mt-2">
+                <p class="text-muted">Or manually enter this secret key:</p>
+                <code id="secretKey" style="font-size:18px;padding:10px 20px;"></code>
+                <button class="btn btn-sm mt-1" onclick="copySecret()"><i class="fas fa-copy"></i> Copy</button>
+            </div>
+            <div class="form-group mt-2">
+                <label>Verify Code</label>
+                <input type="text" id="verifyCode" class="form-control" placeholder="Enter 6-digit code from app" maxlength="6">
+            </div>
+            <button class="btn btn-primary" onclick="verify2FASetup()"><i class="fas fa-check"></i> Verify & Enable</button>
+            <button class="btn btn-danger" onclick="disable2FA()" id="disableBtn" style="display:none;"><i class="fas fa-times"></i> Disable 2FA</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+let currentSecret = '';
+
+async function load2FAStatus() {
+    try {
+        const resp = await fetch('/api/2fa/status');
+        const data = await resp.json();
+        const setupDiv = document.getElementById('faSetup');
+        const statusDiv = document.getElementById('faStatus');
+
+        if (data.enabled) {
+            statusDiv.innerHTML = `
+                <div class="alert alert-success"><i class="fas fa-check-circle"></i> Two-factor authentication is <strong>enabled</strong>.</div>
+                <button class="btn btn-danger" onclick="disable2FA()"><i class="fas fa-times"></i> Disable 2FA</button>
+            `;
+            setupDiv.style.display = 'none';
+        } else {
+            statusDiv.innerHTML = `
+                <div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> Two-factor authentication is <strong>disabled</strong>.</div>
+            `;
+            setupDiv.style.display = 'block';
+            generate2FA();
+        }
+    } catch (e) {
+        document.getElementById('faStatus').innerHTML = '<div class="alert alert-error">Failed to load 2FA status.</div>';
+    }
+}
+
+async function generate2FA() {
+    try {
+        const resp = await fetch('/api/2fa/generate', { method: 'POST' });
+        const data = await resp.json();
+        currentSecret = data.secret;
+        document.getElementById('secretKey').textContent = data.secret;
+
+        const container = document.getElementById('qrcode');
+        container.innerHTML = '';
+        new QRCode(container, {
+            text: data.uri,
+            width: 200,
+            height: 200
+        });
+    } catch (e) {
+        showToast('Failed to generate 2FA secret', 'error');
+    }
+}
+
+async function verify2FASetup() {
+    const code = document.getElementById('verifyCode').value.trim();
+    if (!code || code.length !== 6) {
+        showToast('Enter a valid 6-digit code', 'warning');
+        return;
+    }
+    try {
+        const resp = await fetch('/api/2fa/verify-setup', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({code})
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+            showToast('2FA enabled successfully', 'success');
+            load2FAStatus();
+        } else {
+            showToast('Invalid code. Try again.', 'error');
+        }
+    } catch (e) {
+        showToast('Verification failed', 'error');
+    }
+}
+
+async function disable2FA() {
+    if (!confirm('Disable two-factor authentication? This reduces account security.')) return;
+    try {
+        const resp = await fetch('/api/2fa/disable', { method: 'POST' });
+        if (resp.ok) {
+            showToast('2FA disabled', 'info');
+            load2FAStatus();
+        }
+    } catch (e) {
+        showToast('Failed to disable 2FA', 'error');
+    }
+}
+
+function copySecret() {
+    copyToClipboard(currentSecret);
+    showToast('Secret copied', 'success');
+}
+
+document.addEventListener('DOMContentLoaded', load2FAStatus);
+</script>
+{% endblock %}

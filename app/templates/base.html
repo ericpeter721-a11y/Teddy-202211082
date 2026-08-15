@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WiFi Security Auditor{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha512-Fo3rlrZj/k7ujTnHq+8P4FgkR1YhY7plO3O5TYNUqyGG1O3JKkoFXDtz1FQofC+U5GmbEh0E1j5fS1N9a8y2mg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+<body class="{% if logged_in %}logged-in{% endif %}">
+    {% if logged_in %}
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo"><i class="fas fa-wifi"></i></div>
+            <span>WiFi Auditor</span>
+        </div>
+
+        <div class="nav-list">
+            <a href="/dashboard" class="nav-item"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
+            <a href="/clients" class="nav-item"><i class="fas fa-users"></i><span>Clients</span></a>
+            <a href="/devices" class="nav-item"><i class="fas fa-network-wired"></i><span>Devices</span></a>
+            <a href="/topology" class="nav-item"><i class="fas fa-project-diagram"></i><span>Topology Map</span></a>
+            <a href="/analytics" class="nav-item"><i class="fas fa-chart-line"></i><span>Signal Analytics</span></a>
+            <a href="/vulnerabilities" class="nav-item"><i class="fas fa-shield-virus"></i><span>Vulnerabilities</span></a>
+            <a href="/heatmap" class="nav-item"><i class="fas fa-map-marked-alt"></i><span>Heatmap</span></a>
+            <a href="/capture" class="nav-item"><i class="fas fa-camera"></i><span>Capture</span></a>
+            <a href="/reports" class="nav-item"><i class="fas fa-file-alt"></i><span>Reports</span></a>
+            <a href="/resident" class="nav-item"><i class="fas fa-user-shield"></i><span>Resident Portal</span></a>
+            <a href="/settings" class="nav-item"><i class="fas fa-cog"></i><span>Settings</span></a>
+        </div>
+
+
+        <div class="sidebar-footer">
+            <span>Authorized Use Only</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>{% block page_title %}WiFi Auditor{% endblock %}</h1>
+            </div>
+            {% if logged_in %}
+            <div class="page-actions" style="display:flex; align-items:center; gap:10px;">
+                <div class="theme-switcher-group">
+                    <button class="theme-btn" id="themeBtnDark" onclick="setAppTheme('dark')"><i class="fas fa-moon"></i> Dark</button>
+                    <button class="theme-btn" id="themeBtnLight" onclick="setAppTheme('light')"><i class="fas fa-sun"></i> Light</button>
+                </div>
+                <button class="btn btn-sm" onclick="toggleCmdPalette()" title="Press Ctrl + K"><i class="fas fa-terminal"></i> Command <kbd style="background:rgba(255,255,255,0.1);padding:1px 4px;border-radius:3px;font-size:10px;">Ctrl+K</kbd></button>
+                <button class="btn btn-sm" id="startScanBtn" onclick="startScan()"><i class="fas fa-play"></i> Start Scan</button>
+                <button class="btn btn-sm btn-danger" onclick="stopScan()"><i class="fas fa-stop"></i> Stop</button>
+                <a href="/logout" class="btn btn-sm btn-danger"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    {% if logged_in %}
+    <!-- Floating AI Assistant Button -->
+    <button class="ai-fab-btn" onclick="toggleAiCopilot()" title="Ask AI Copilot">
+        <i class="fas fa-robot"></i>
+    </button>
+
+    <!-- AI Copilot Drawer -->
+    <div class="ai-copilot-drawer" id="aiCopilotDrawer">
+        <div class="ai-drawer-header">
+            <h3><i class="fas fa-brain"></i> Security AI Copilot</h3>
+            <button class="ai-drawer-close" onclick="toggleAiCopilot()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="ai-chat-messages" id="aiMessages">
+            <div class="ai-msg bot">
+                👋 Hello! I am your <strong>WiFi Auditor AI Assistant</strong>. Ask me to analyze network security risks, explain WEP/WPA vulnerabilities, or generate Windows <code>netsh</code> commands.
+            </div>
+        </div>
+        <div class="ai-chat-footer">
+            <div class="ai-quick-prompts">
+                <div class="ai-chip" onclick="sendAiPrompt('Audit network vulnerabilities')">🛡️ Audit Risks</div>
+                <div class="ai-chip" onclick="sendAiPrompt('Explain WEP security flaw')">⚠️ WEP Flaws</div>
+                <div class="ai-chip" onclick="sendAiPrompt('Windows netsh commands')">💻 Netsh Cmds</div>
+                <div class="ai-chip" onclick="sendAiPrompt('How do Deauth attacks work?')">⚡ Deauth Info</div>
+            </div>
+            <div class="ai-input-wrapper">
+                <input type="text" id="aiInput" class="form-control" placeholder="Ask AI Copilot...">
+                <button class="btn btn-primary btn-sm" onclick="sendAiPrompt()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Command Palette Overlay -->
+    <div class="cmd-palette-backdrop" id="cmdPaletteBackdrop" onclick="if(event.target===this) toggleCmdPalette();">
+        <div class="cmd-palette-modal">
+            <div class="cmd-input-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="cmdInput" placeholder="Type a command or jump to page... (ESC to exit)">
+            </div>
+            <div class="cmd-results" id="cmdResults"></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js" integrity="sha512-AfLMGsgMZKRn1uHWWhp3cYHGZ4isfB0ZC6mz6kZh3ZlLqUqWxZ+JSAW72dYs2YATXdALKcGatd7RvV5tlcJDivQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/static/js/websocket.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+    <script src="/static/js/ai_copilot.js"></script>
+    <script src="/static/js/cmd_palette.js"></script>
+    <script>
+    function setAppTheme(theme) {
+        if (theme === 'light') {
+            document.body.classList.add('light-theme');
+            document.querySelectorAll('#themeBtnLight, .theme-btn-light').forEach(b => b.classList.add('active'));
+            document.querySelectorAll('#themeBtnDark, .theme-btn-dark').forEach(b => b.classList.remove('active'));
+            localStorage.setItem('app-theme', 'light');
+        } else {
+            document.body.classList.remove('light-theme');
+            document.querySelectorAll('#themeBtnDark, .theme-btn-dark').forEach(b => b.classList.add('active'));
+            document.querySelectorAll('#themeBtnLight, .theme-btn-light').forEach(b => b.classList.remove('active'));
+            localStorage.setItem('app-theme', 'dark');
+        }
+    }
+
+    (function() {
+        const saved = localStorage.getItem('app-theme') || 'dark';
+        if (saved === 'light') document.body.classList.add('light-theme');
+    })();
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const saved = localStorage.getItem('app-theme') || 'dark';
+        setAppTheme(saved);
+    });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

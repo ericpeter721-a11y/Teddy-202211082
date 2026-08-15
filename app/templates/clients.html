@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Clients - WiFi Security Auditor{% endblock %}
+{% block page_title %}Connected Clients{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-users"></i> Detected Clients</h3>
+        <button class="btn btn-sm" onclick="refreshClients()"><i class="fas fa-sync"></i> Refresh</button>
+    </div>
+    <div class="card-body">
+        <div class="table-container">
+            <table class="data-table" id="clientsTable">
+                <thead>
+                    <tr>
+                        <th>Associated AP (BSSID)</th>
+                        <th>SSID</th>
+                        <th>Client MACs</th>
+                        <th>Count</th>
+                    </tr>
+                </thead>
+                <tbody id="clientsTableBody">
+                    <tr><td colspan="4" class="text-center">No clients detected. Run a scan first.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card card-wide mt-2">
+    <div class="card-header">
+        <h3><i class="fas fa-broadcast-tower"></i> Probe Requests</h3>
+    </div>
+    <div class="card-body" id="probeRequests">
+        <div class="text-center text-muted">
+            <p>Probe requests will appear here during active scanning</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function refreshClients() {
+    try {
+        const resp = await fetch('/api/scan/results');
+        const data = await resp.json();
+        const clients = data.clients || {};
+        const networks = data.networks || [];
+        const tbody = document.getElementById('clientsTableBody');
+        const entries = Object.entries(clients);
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center">No clients detected</td></tr>';
+            return;
+        }
+        tbody.innerHTML = entries.map(([bssid, macs]) => {
+            const net = networks.find(n => n.bssid === bssid);
+            return `
+                <tr>
+                    <td><code>${bssid}</code></td>
+                    <td>${net ? net.ssid : 'Unknown'}</td>
+                    <td>${macs.slice(0, 5).map(m => `<code>${m}</code>`).join(', ')}${macs.length > 5 ? ` +${macs.length - 5} more` : ''}</td>
+                    <td><span class="badge badge-info">${macs.length}</span></td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        console.error('Client refresh error:', e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    refreshClients();
+    setInterval(refreshClients, 10000);
+});
+</script>
+{% endblock %}

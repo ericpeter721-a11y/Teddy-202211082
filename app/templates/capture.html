@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Capture - WiFi Security Auditor{% endblock %}
+{% block page_title %}Capture Session{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-camera"></i> Packet Capture</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">Start and stop packet capture on the selected wireless interface.</p>
+        <div class="button-group">
+            <button class="btn btn-primary" onclick="startCapture()"><i class="fas fa-play"></i> Start Capture</button>
+            <button class="btn btn-danger" onclick="stopCapture()"><i class="fas fa-stop"></i> Stop Capture</button>
+            <button class="btn" onclick="refreshCaptureStatus()"><i class="fas fa-sync"></i> Refresh</button>
+        </div>
+        <div class="mt-2" id="captureStatus">
+            <div class="alert alert-success"><i class="fas fa-info-circle"></i> Capture status will appear here.</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function startCapture() {
+    try {
+        const resp = await fetch('/api/capture/start', { method: 'POST' });
+        const data = await resp.json();
+        if (resp.ok) {
+            showToast('Capture started', 'success');
+        } else {
+            showToast(data.error || 'Unable to start capture', 'error');
+        }
+        refreshCaptureStatus();
+    } catch (e) {
+        showToast('Capture start failed', 'error');
+    }
+}
+
+async function stopCapture() {
+    try {
+        const resp = await fetch('/api/capture/stop', { method: 'POST' });
+        const data = await resp.json();
+        if (resp.ok) {
+            showToast('Capture stopped', 'info');
+        } else {
+            showToast(data.error || 'Unable to stop capture', 'error');
+        }
+        refreshCaptureStatus();
+    } catch (e) {
+        showToast('Capture stop failed', 'error');
+    }
+}
+
+async function refreshCaptureStatus() {
+    try {
+        const resp = await fetch('/api/capture/status');
+        const data = await resp.json();
+        const status = data.running ? 'Running' : 'Stopped';
+        const captures = data.captures || [];
+        document.getElementById('captureStatus').innerHTML = `
+            <div class="alert ${data.running ? 'alert-success' : 'alert-error'}">
+                <i class="fas fa-${data.running ? 'play' : 'stop'}"></i> Capture is ${status}.
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>Capture ID</th><th>File</th><th>Status</th><th>Started</th><th></th></tr></thead>
+                    <tbody>
+                        ${captures.map(c => `
+                            <tr>
+                                <td>${c.capture_id}</td>
+                                <td>${c.file}</td>
+                                <td>${c.status}</td>
+                                <td>${c.started_at}</td>
+                                <td>${c.status === 'completed' ? `<a class="btn btn-primary" href="/api/capture/download/${c.capture_id}"><i class="fas fa-download"></i> Download</a>` : ''}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (e) {
+        document.getElementById('captureStatus').innerHTML = '<div class="alert alert-error">Unable to load capture status.</div>';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', refreshCaptureStatus);
+</script>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Register - WiFi Security Auditor{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-icon"><i class="fas fa-user-plus"></i></div>
+            <h1>Create Account</h1>
+            <p>Register with your email to access the audit tools.</p>
+        </div>
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+        <form method="POST" class="login-form" id="registerForm">
+            <div class="form-group">
+                <label><i class="fas fa-user"></i> Username</label>
+                <input type="text" name="username" class="form-control" placeholder="Choose a username" required autocomplete="username" minlength="3">
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-envelope"></i> Email</label>
+                <input type="email" id="emailInput" name="email" class="form-control" placeholder="you@gmail.com" required autocomplete="email">
+                <small id="emailError" style="color: var(--accent-red); font-size: 12px; margin-top: 6px; display: none;"><i class="fas fa-exclamation-circle"></i> Only @gmail.com email addresses are allowed.</small>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lock"></i> Password</label>
+                <input type="password" name="password" class="form-control" placeholder="At least 8 characters" required autocomplete="new-password" minlength="8">
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lock"></i> Confirm Password</label>
+                <input type="password" name="confirm" class="form-control" placeholder="Repeat your password" required autocomplete="new-password" minlength="8">
+            </div>
+            <button class="btn btn-primary btn-full" type="submit" id="submitBtn"><i class="fas fa-user-plus"></i> Sign Up</button>
+        </form>
+        <div class="login-footer">
+            <p>Already have an account? <a href="/login">Log in</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const emailInput = document.getElementById('emailInput');
+    const emailError = document.getElementById('emailError');
+    const registerForm = document.getElementById('registerForm');
+
+    function validateEmail() {
+        const value = emailInput.value.trim().toLowerCase();
+        if (value && !value.endsWith('@gmail.com')) {
+            emailError.style.display = 'block';
+            emailInput.style.borderColor = 'var(--accent-red)';
+            return false;
+        } else {
+            emailError.style.display = 'none';
+            emailInput.style.borderColor = '';
+            return true;
+        }
+    }
+
+    emailInput.addEventListener('input', validateEmail);
+    emailInput.addEventListener('blur', validateEmail);
+
+    registerForm.addEventListener('submit', (e) => {
+        if (!validateEmail()) {
+            e.preventDefault();
+            emailInput.focus();
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Login - WiFi Security Auditor{% endblock %}
+
+{% block content %}
+<div class="login-container">
+    <div class="login-card login-card-romer">
+        <div class="login-topbar">
+            <span><span class="telem-status-dot"></span>SYSTEM.SECURE</span>
+            <span>NODE // RMR-AUDIT-01</span>
+        </div>
+        <div class="login-header">
+            <div class="login-icon"><i class="fas fa-user-shield"></i></div>
+            <h1>WiFi Auditor</h1>
+            <p>Authorized personnel only. Enter your credentials to continue.</p>
+        </div>
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+        <form method="POST" class="login-form">
+            <div class="form-group">
+                <label><i class="fas fa-user"></i> Username</label>
+                <input type="text" name="username" class="form-control" placeholder="Enter username" required autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-lock"></i> Password</label>
+                <input type="password" name="password" class="form-control" placeholder="Enter password" required autocomplete="current-password">
+            </div>
+            <button class="btn btn-primary btn-full" type="submit"><i class="fas fa-sign-in-alt"></i> Log In</button>
+        </form>
+        <div class="login-footer">
+            <p>Unauthorized access is prohibited.</p>
+            <p>Need access? <a href="/register" class="text-muted">Create an account</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}

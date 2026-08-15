@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Devices - WiFi Security Auditor{% endblock %}
+{% block page_title %}Device Tracking{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <div class="card card-wide">
+        <div class="card-header">
+            <h3><i class="fas fa-network-wired"></i> Tracked Devices</h3>
+            <div class="button-group">
+                <button class="btn btn-sm" onclick="trackDevices()"><i class="fas fa-sync"></i> Track Now</button>
+                <button class="btn btn-sm btn-danger" onclick="clearDevices()"><i class="fas fa-trash"></i> Clear All</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="filter-bar">
+                <input type="text" id="searchDevice" class="form-control" placeholder="Search MAC, vendor, or IP...">
+                <select id="vendorFilter" class="form-control">
+                    <option value="all">All Vendors</option>
+                </select>
+            </div>
+            <div class="table-container">
+                <table class="data-table" id="devicesTable">
+                    <thead>
+                        <tr>
+                            <th>MAC Address</th>
+                            <th>Vendor / Brand</th>
+                            <th>IP Address</th>
+                            <th>Signal</th>
+                            <th>Associated AP</th>
+                            <th>First Seen</th>
+                            <th>Last Seen</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="devicesTableBody">
+                        <tr><td colspan="8" class="text-center">No devices tracked. Run a scan and click "Track Now".</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-2">
+                <small class="text-muted" id="deviceCount"></small>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-map-marker-alt"></i> Network Location</h3>
+        </div>
+        <div class="card-body" id="geoLocation">
+            <div class="text-center text-muted">
+                <i class="fas fa-globe fa-3x"></i>
+                <p class="mt-1">Click to locate your network's public geo-position.</p>
+                <button class="btn btn-sm mt-1" onclick="locateNetwork()"><i class="fas fa-search"></i> Locate</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-ban"></i> Deauthentication</h3>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">Disconnect a device from the network by sending deauth packets. Linux + aircrack-ng required.</p>
+            <div class="form-group">
+                <label>Client MAC</label>
+                <input type="text" id="deauthClientMac" class="form-control" placeholder="AA:BB:CC:DD:EE:FF">
+            </div>
+            <div class="form-group">
+                <label>AP BSSID</label>
+                <input type="text" id="deauthBssid" class="form-control" placeholder="AP BSSID">
+            </div>
+            <button class="btn btn-danger btn-full" onclick="sendDeauth()">
+                <i class="fas fa-bolt"></i> Disconnect Device
+            </button>
+            <div id="deauthResult" class="mt-1"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allDevices = [];
+
+async function loadDevices() {
+    try {
+        const resp = await fetch('/api/devices');
+        const data = await resp.json();
+        allDevices = data.devices || [];
+        renderDevices(allDevices);
+    } catch (e) {
+        document.getElementById('devicesTableBody').innerHTML = '<tr><td colspan="8" class="text-center error">Failed to load devices.</td></tr>';
+    }
+}
+
+function renderDevices(devices) {
+    const tbody = document.getElementById('devicesTableBody');
+    const count = document.getElementById('deviceCount');
+
+    if (devices.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center">No devices tracked.</td></tr>';
+        count.textContent = '0 devices';
+        return;
+    }
+
+    count.textContent = `${devices.length} device${devices.length !== 1 ? 's' : ''}`;
+    tbody.innerHTML = devices.map(d => {
+        const signalClass = d.signal_strength >= -50 ? 'sig-strong' : d.signal_strength >= -70 ? 'sig-medium' : 'sig-weak';
+        return `
+            <tr>
+                <td><code>${d.mac_address || 'N/A'}</code></td>
+                <td><span class="badge badge-info">${d.vendor || 'Unknown'}</span></td>
+                <td>${d.ip_address || '<span class="text-muted">—</span>'}</td>
+                <td>${d.signal_strength ? `<span class="signal-dots ${signalClass}"></span> ${d.signal_strength} dBm` : '<span class="text-muted">—</span>'}</td>
+                <td><code>${d.bssid || '—'}</code></td>
+                <td>${formatDate(d.first_seen)}</td>
+                <td>${formatDate(d.last_seen)}</td>
+                <td>
+                    <button class="btn btn-xs btn-danger" onclick="deauthDevice('${d.mac_address}', '${d.bssid || ''}')" title="Disconnect">
+                        <i class="fas fa-ban"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function filterDevices() {
+    const query = document.getElementById('searchDevice').value.toLowerCase();
+    const vendor = document.getElementById('vendorFilter').value;
+
+    let filtered = allDevices;
+    if (query) {
+        filtered = filtered.filter(d =>
+            (d.mac_address || '').toLowerCase().includes(query) ||
+            (d.vendor || '').toLowerCase().includes(query) ||
+            (d.ip_address || '').toLowerCase().includes(query)
+        );
+    }
+    if (vendor !== 'all') {
+        filtered = filtered.filter(d => d.vendor === vendor);
+    }
+    renderDevices(filtered);
+}
+
+function populateVendorFilter() {
+    const select = document.getElementById('vendorFilter');
+    const vendors = [...new Set(allDevices.map(d => d.vendor).filter(Boolean))];
+    vendors.sort();
+    select.innerHTML = '<option value="all">All Vendors</option>' +
+        vendors.map(v => `<option value="${v}">${v}</option>`).join('');
+}
+
+async function trackDevices() {
+    try {
+        const resp = await fetch('/api/devices/track', { method: 'POST' });
+        const data = await resp.json();
+        showToast(`Tracked ${data.tracked} devices`, 'success');
+        loadDevices();
+    } catch (e) {
+        showToast('Tracking failed', 'error');
+    }
+}
+
+async function clearDevices() {
+    if (!confirm('Clear all tracked devices?')) return;
+    try {
+        await fetch('/api/devices/clear', { method: 'POST' });
+        showToast('Devices cleared', 'info');
+        loadDevices();
+    } catch (e) {
+        showToast('Failed to clear devices', 'error');
+    }
+}
+
+async function locateNetwork() {
+    const container = document.getElementById('geoLocation');
+    container.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Locating...</div>';
+    try {
+        const resp = await fetch('/api/geo/locate');
+        const data = await resp.json();
+        if (data.location) {
+            const loc = data.location;
+            container.innerHTML = `
+                <div class="detail-table">
+                    <div class="form-row">
+                        <div class="col"><strong>IP:</strong> ${loc.ip}</div>
+                        <div class="col"><strong>ISP:</strong> ${loc.org || 'N/A'}</div>
+                    </div>
+                    <div class="form-row mt-1">
+                        <div class="col"><strong>City:</strong> ${loc.city || 'N/A'}</div>
+                        <div class="col"><strong>Region:</strong> ${loc.region || 'N/A'}</div>
+                        <div class="col"><strong>Country:</strong> ${loc.country || 'N/A'}</div>
+                    </div>
+                    <div class="form-row mt-1">
+                        <div class="col"><strong>Latitude:</strong> ${loc.latitude || 'N/A'}</div>
+                        <div class="col"><strong>Longitude:</strong> ${loc.longitude || 'N/A'}</div>
+                        <div class="col"><strong>Timezone:</strong> ${loc.timezone || 'N/A'}</div>
+                    </div>
+                    <div class="mt-2">
+                        <a href="https://www.google.com/maps?q=${loc.latitude},${loc.longitude}" target="_blank" class="btn btn-sm">
+                            <i class="fas fa-external-link-alt"></i> View on Maps
+                        </a>
+                    </div>
+                </div>
+            `;
+        } else {
+            container.innerHTML = `<div class="text-center text-muted"><p>Could not determine location.</p><button class="btn btn-sm mt-1" onclick="locateNetwork()"><i class="fas fa-redo"></i> Retry</button></div>`;
+        }
+    } catch (e) {
+        container.innerHTML = `<div class="alert alert-error">Location lookup failed.</div>`;
+    }
+}
+
+async function sendDeauth() {
+    const clientMac = document.getElementById('deauthClientMac').value.trim();
+    const bssid = document.getElementById('deauthBssid').value.trim();
+    if (!clientMac || !bssid) {
+        document.getElementById('deauthResult').innerHTML = '<div class="alert alert-error">Enter both client MAC and AP BSSID.</div>';
+        return;
+    }
+    document.getElementById('deauthResult').innerHTML = '<div class="text-muted"><i class="fas fa-spinner fa-spin"></i> Sending deauth...</div>';
+    try {
+        const resp = await fetch('/api/deauth', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({client_mac: clientMac, bssid})
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+            document.getElementById('deauthResult').innerHTML = `<div class="alert alert-success"><i class="fas fa-check"></i> Deauth sent to ${clientMac}</div>`;
+        } else {
+            document.getElementById('deauthResult').innerHTML = `<div class="alert alert-error">${data.error || 'Failed'}</div>`;
+        }
+    } catch (e) {
+        document.getElementById('deauthResult').innerHTML = '<div class="alert alert-error">Deauth request failed.</div>';
+    }
+}
+
+function deauthDevice(mac, bssid) {
+    document.getElementById('deauthClientMac').value = mac;
+    document.getElementById('deauthBssid').value = bssid;
+    document.getElementById('deauthResult').innerHTML = '';
+    window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+}
+
+document.getElementById('searchDevice').addEventListener('input', filterDevices);
+document.getElementById('vendorFilter').addEventListener('change', filterDevices);
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadDevices();
+    setInterval(loadDevices, 15000);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,478 @@
+{% extends "base.html" %}
+{% block title %}Reports & Audit Logs - WiFi Security Auditor{% endblock %}
+{% block page_title %}Reports & Performance Audit Logs{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+    <div class="card-header">
+        <h3><i class="fas fa-chart-line"></i> Report Performance & Executive Summary</h3>
+    </div>
+    <div class="card-body">
+        <div class="button-group">
+            <button class="btn btn-primary" onclick="downloadPdf()"><i class="fas fa-file-pdf"></i> Executive PDF Report</button>
+            <button class="btn btn-primary" onclick="downloadCsv()"><i class="fas fa-file-csv"></i> Download CSV</button>
+            <button class="btn btn-primary" onclick="downloadJson()"><i class="fas fa-file-code"></i> Download JSON</button>
+            <button class="btn" onclick="refreshReport()"><i class="fas fa-sync"></i> Refresh Performance</button>
+        </div>
+        <div id="reportSummary" class="mt-2">
+            <div class="alert alert-success"><i class="fas fa-info-circle"></i> Loading live performance details...</div>
+        </div>
+    </div>
+</div>
+
+<div class="card card-wide mt-2">
+    <div class="card-header">
+        <h3><i class="fas fa-brain"></i> AI Security Assessment</h3>
+        <button class="btn btn-sm" onclick="runAiAnalysis()"><i class="fas fa-microchip"></i> Analyze with AI</button>
+    </div>
+    <div class="card-body" id="aiAnalysis">
+        <div class="text-center text-muted">
+            <i class="fas fa-robot fa-3x"></i>
+            <p class="mt-1">Run a scan first, then click "Analyze with AI" for intelligent security recommendations.</p>
+        </div>
+    </div>
+</div>
+
+<div class="card card-wide mt-2">
+    <div class="card-header">
+        <h3><i class="fas fa-history"></i> Historical Scan Sessions</h3>
+        <button class="btn btn-sm" onclick="loadSessions()"><i class="fas fa-sync"></i> Refresh Sessions</button>
+    </div>
+    <div class="card-body">
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Session ID</th>
+                        <th>Started At</th>
+                        <th>Stopped At</th>
+                        <th>Networks Discovered</th>
+                        <th>Clients Discovered</th>
+                        <th>Duration (s)</th>
+                    </tr>
+                </thead>
+                <tbody id="sessionsTableBody">
+                    <tr><td colspan="6" class="text-center">Loading scan history...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card card-wide mt-2">
+    <div class="card-header">
+        <h3><i class="fas fa-exclamation-circle"></i> Resident Reported Security Issues</h3>
+        <button class="btn btn-sm" onclick="loadReportedIssues()"><i class="fas fa-sync"></i> Refresh Issues</button>
+    </div>
+    <div class="card-body">
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Issue ID</th>
+                        <th>Resident</th>
+                        <th>Issue Title</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Date Reported</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="reportedIssuesTableBody">
+                    <tr><td colspan="8" class="text-center">Loading reported issues...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card card-wide mt-2">
+    <div class="card-header">
+        <h3><i class="fas fa-clipboard-list"></i> System Security Audit Logs</h3>
+        <button class="btn btn-sm" onclick="loadAuditLogs()"><i class="fas fa-sync"></i> Refresh Logs</button>
+    </div>
+    <div class="card-body">
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>IP Address</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody id="auditLogsBody">
+                    <tr><td colspan="5" class="text-center">Loading audit log entries...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Reported Issue Detail Modal -->
+<div class="modal-backdrop" id="issueDetailBackdrop" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:999; justify-content:center; align-items:center;">
+    <div class="modal-card" style="background:var(--bg-card, #0f172a); border:1px solid var(--border-color, #1e293b); border-radius:16px; width:90%; max-width:680px; max-height:90vh; overflow-y:auto; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:12px; margin-bottom:16px;">
+            <h3 style="margin:0;"><i class="fas fa-file-alt" style="color:var(--accent-blue, #3b82f6);"></i> Reported Issue Details</h3>
+            <button class="btn btn-sm btn-danger" onclick="closeIssueDetailModal()"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="issueDetailContent"></div>
+    </div>
+</div>
+
+<!-- Image Lightbox Viewer Modal -->
+<div class="modal-backdrop" id="imageViewerBackdrop" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.9); z-index:1000; justify-content:center; align-items:center;">
+    <div style="position:relative; max-width:90vw; max-height:90vh; text-align:center; padding:15px;">
+        <button class="btn btn-sm btn-danger" onclick="closeImageViewerModal()" style="position:absolute; top:-35px; right:0;"><i class="fas fa-times"></i> Close Image</button>
+        <img id="enlargedImage" src="" alt="Attached Issue Image" style="max-width:100%; max-height:80vh; border-radius:8px; border:2px solid var(--accent-blue, #3b82f6); box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+        <div id="enlargedImageCaption" class="mt-1" style="color:#e2e8f0; font-size:14px; font-weight:500;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let reportedIssuesCache = [];
+
+async function loadReportedIssues() {
+    try {
+        const resp = await fetch('/api/reported-issues');
+        const data = await resp.json();
+        reportedIssuesCache = data.issues || [];
+        const tbody = document.getElementById('reportedIssuesTableBody');
+        if (!reportedIssuesCache || reportedIssuesCache.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center">No reported resident issues found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = reportedIssuesCache.map(i => {
+            const statusBadge = i.status === 'Resolved' ? 'badge-success' : i.status === 'Under Investigation' ? 'badge-warning' : 'badge-info';
+            return `
+                <tr>
+                    <td><strong>#${i.id}</strong></td>
+                    <td>${i.resident_name}</td>
+                    <td>${i.title}</td>
+                    <td><span class="badge badge-info">${i.category}</span></td>
+                    <td><i class="fas fa-map-marker-alt" style="color:var(--accent-red);"></i> ${i.location_name}</td>
+                    <td>${i.date_reported}</td>
+                    <td><span class="badge ${statusBadge}">${i.status}</span></td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="openIssueDetails(${i.id})">
+                            <i class="fas fa-eye"></i> Check Details
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        document.getElementById('reportedIssuesTableBody').innerHTML = '<tr><td colspan="8" class="text-center text-danger">Failed to load reported issues.</td></tr>';
+    }
+}
+
+function openIssueDetails(issueId) {
+    const issue = reportedIssuesCache.find(i => i.id === issueId);
+    if (!issue) return;
+
+    const content = document.getElementById('issueDetailContent');
+    const statusBadge = issue.status === 'Resolved' ? 'badge-success' : issue.status === 'Under Investigation' ? 'badge-warning' : 'badge-info';
+
+    content.innerHTML = `
+        <div class="form-row mb-1">
+            <div class="col"><strong>Issue ID:</strong> #${issue.id}</div>
+            <div class="col"><strong>Resident:</strong> ${issue.resident_name}</div>
+            <div class="col"><strong>Status:</strong> <span class="badge ${statusBadge}">${issue.status}</span></div>
+        </div>
+        <div class="mt-1">
+            <h4 style="margin:4px 0; color:var(--text-primary);">${issue.title}</h4>
+            <p class="text-muted" style="font-size:13px;"><i class="fas fa-clock"></i> Reported on ${issue.date_reported}</p>
+        </div>
+        <div class="mt-2" style="background:rgba(255,255,255,0.03); padding:12px; border-radius:8px; border:1px solid var(--border-color);">
+            <strong>Description:</strong>
+            <p style="margin:6px 0 0; color:var(--text-primary); font-size:14px;">${issue.description}</p>
+        </div>
+
+        <!-- Attached Image & Working Open Button -->
+        <div class="mt-2" style="background:rgba(255,255,255,0.03); padding:12px; border-radius:8px; border:1px solid var(--border-color);">
+            <div style="display:flex; justify-content:space-between; align-items:center;" class="mb-1">
+                <strong><i class="fas fa-paperclip"></i> Attached Issue Evidence Image:</strong>
+                <button class="btn btn-sm btn-primary" onclick="openImageViewer('${issue.image_url}', '${issue.image_caption}')">
+                    <i class="fas fa-external-link-alt"></i> Open Image
+                </button>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;" class="mt-1">
+                <img src="${issue.image_url}" alt="Thumbnail" style="width:90px; height:60px; object-fit:cover; border-radius:6px; cursor:pointer; border:1px solid var(--accent-blue);" onclick="openImageViewer('${issue.image_url}', '${issue.image_caption}')">
+                <div>
+                    <div style="font-size:13px; font-weight:bold;">${issue.image_caption}</div>
+                    <small class="text-muted">Click thumbnail or "Open" button to view full resolution image</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Location Container -->
+        <div class="mt-2">
+            <strong><i class="fas fa-map"></i> Location Map:</strong>
+            <div style="margin-top:6px; background:#0b1120; border-radius:8px; border:1px solid var(--border-color); padding:16px; text-align:center; position:relative; min-height:110px; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                <i class="fas fa-map-marked-alt fa-2x" style="color:var(--accent-blue);"></i>
+                <div style="font-weight:bold; font-size:14px; margin-top:6px; color:var(--text-primary);">${issue.location_name}</div>
+                <small class="text-muted">Map Pin Location Target</small>
+            </div>
+        </div>
+
+        <!-- Coordinates of the location on the map (located directly below map's location before Respond to Resident button) -->
+        <div class="location-coordinates-box mt-2" style="background:rgba(15, 23, 42, 0.8); padding:12px 16px; border-radius:10px; border:1px solid var(--accent-blue, #3b82f6); display:flex; align-items:center; gap:12px;">
+            <i class="fas fa-compass" style="color:var(--accent-cyan, #00f0ff); font-size:22px;"></i>
+            <div>
+                <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#94a3b8; font-weight:bold;">Location Map Coordinates</div>
+                <code style="font-size:15px; color:var(--accent-cyan, #00f0ff); font-weight:bold; font-family:monospace;">${issue.coordinates_formatted}</code>
+            </div>
+        </div>
+
+        <!-- Respond to Resident Action Area (Placed directly after coordinates) -->
+        <div class="mt-3" style="display:flex; gap:10px; justify-content:flex-end;">
+            <button class="btn btn-primary" onclick="toggleRespondForm(${issue.id})">
+                <i class="fas fa-reply"></i> Respond to Resident
+            </button>
+            <button class="btn" onclick="closeIssueDetailModal()">Close</button>
+        </div>
+
+        <div id="respondForm_${issue.id}" style="display:none; background:rgba(255,255,255,0.03); border:1px solid var(--border-color);" class="mt-2 p-2 card">
+            <h5 style="margin-top:0;"><i class="fas fa-paper-plane"></i> Send Resolution Response to ${issue.resident_name}</h5>
+            <textarea id="respondMsgInput_${issue.id}" class="form-control mt-1" rows="3" placeholder="Write response message to resident..."></textarea>
+            <div class="mt-1 button-group" style="justify-content:flex-end;">
+                <button class="btn btn-sm btn-success" onclick="sendResponseToResident(${issue.id})">
+                    <i class="fas fa-check"></i> Submit Response
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('issueDetailBackdrop').style.display = 'flex';
+}
+
+function closeIssueDetailModal() {
+    document.getElementById('issueDetailBackdrop').style.display = 'none';
+}
+
+function openImageViewer(url, caption) {
+    document.getElementById('enlargedImage').src = url;
+    document.getElementById('enlargedImageCaption').textContent = caption || '';
+    document.getElementById('imageViewerBackdrop').style.display = 'flex';
+}
+
+function closeImageViewerModal() {
+    document.getElementById('imageViewerBackdrop').style.display = 'none';
+}
+
+function toggleRespondForm(issueId) {
+    const el = document.getElementById(`respondForm_${issueId}`);
+    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function sendResponseToResident(issueId) {
+    const msg = document.getElementById(`respondMsgInput_${issueId}`)?.value.trim();
+    if (!msg) {
+        alert('Please enter a response message.');
+        return;
+    }
+    try {
+        const resp = await fetch(`/api/reported-issues/${issueId}/respond`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ message: msg, status: 'Resolved' })
+        });
+        const data = await resp.json();
+        if (data.status === 'success') {
+            alert(data.message || 'Response sent successfully.');
+            closeIssueDetailModal();
+            loadReportedIssues();
+        } else {
+            alert(data.error || 'Failed to send response.');
+        }
+    } catch (e) {
+        alert('Response request failed.');
+    }
+}
+
+async function refreshReport() {
+    try {
+        const resp = await fetch('/api/report/summary');
+        const data = await resp.json();
+        const summary = data.summary || {};
+        const counts = summary.counts || {};
+        const risk = summary.risk || {};
+        const isRunning = summary.scan_running;
+        const scanMsg = summary.scan_message || 'Idle';
+
+        document.getElementById('reportSummary').innerHTML = `
+            <div class="analysis-layout mb-2" style="grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div class="stat-card" style="border-left: 4px solid var(--accent-blue, #3b82f6);">
+                    <div class="stat-icon"><i class="fas ${isRunning ? 'fa-spinner fa-spin' : 'fa-check-circle'}"></i></div>
+                    <div>
+                        <h4>${isRunning ? 'Scanning' : 'Idle'}</h4>
+                        <p style="font-size:12px; margin:0;">${scanMsg}</p>
+                    </div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--accent-green, #10b981);">
+                    <div class="stat-icon"><i class="fas fa-wifi"></i></div>
+                    <div>
+                        <h4>${summary.networks_count || 0}</h4>
+                        <p style="font-size:12px; margin:0;">Discovered APs</p>
+                    </div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--accent-purple, #a855f7);">
+                    <div class="stat-icon"><i class="fas fa-laptop"></i></div>
+                    <div>
+                        <h4>${summary.clients_count || 0}</h4>
+                        <p style="font-size:12px; margin:0;">Connected Clients</p>
+                    </div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--accent-red, #ef4444);">
+                    <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div>
+                        <h4>${summary.alerts_count || 0}</h4>
+                        <p style="font-size:12px; margin:0;">Security Alerts</p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;" class="mt-2">
+                <div class="table-container">
+                    <h5 class="mb-1" style="color:var(--text-primary);"><i class="fas fa-shield-alt"></i> Security Risk Distribution</h5>
+                    <table class="data-table">
+                        <thead><tr><th>Risk Tier</th><th>Count</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td><span class="badge badge-danger">Critical Risk</span></td><td>${risk.critical || 0}</td><td>Immediate Remediation Required</td></tr>
+                            <tr><td><span class="badge badge-warning">High Risk</span></td><td>${risk.high || 0}</td><td>Action Required</td></tr>
+                            <tr><td><span class="badge badge-info">Medium Risk</span></td><td>${risk.medium || 0}</td><td>Monitoring Recommended</td></tr>
+                            <tr><td><span class="badge badge-success">Low / Safe</span></td><td>${risk.low || 0}</td><td>Secure / Encrypted</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-container">
+                    <h5 class="mb-1" style="color:var(--text-primary);"><i class="fas fa-lock"></i> Protocol Encryption Breakdown</h5>
+                    <table class="data-table">
+                        <thead><tr><th>Encryption Protocol</th><th>Count</th><th>Security Level</th></tr></thead>
+                        <tbody>
+                            <tr><td>Open (Unencrypted)</td><td>${counts.open || 0}</td><td><span class="badge badge-danger">Insecure</span></td></tr>
+                            <tr><td>WEP</td><td>${counts.wep || 0}</td><td><span class="badge badge-danger">Legacy / Obsolete</span></td></tr>
+                            <tr><td>WPA</td><td>${counts.wpa || 0}</td><td><span class="badge badge-warning">Deprecated</span></td></tr>
+                            <tr><td>WPA2</td><td>${counts.wpa2 || 0}</td><td><span class="badge badge-info">Standard</span></td></tr>
+                            <tr><td>WPA3</td><td>${counts.wpa3 || 0}</td><td><span class="badge badge-success">High Security</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    } catch (e) {
+        document.getElementById('reportSummary').innerHTML = '<div class="alert alert-error">Unable to load report performance details.</div>';
+    }
+}
+
+async function loadSessions() {
+    try {
+        const resp = await fetch('/api/sessions');
+        const sessions = await resp.json();
+        const tbody = document.getElementById('sessionsTableBody');
+        if (!sessions || sessions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center">No past scan sessions recorded.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = sessions.map(s => `
+            <tr>
+                <td>#${s.id}</td>
+                <td>${s.started_at ? new Date(s.started_at).toLocaleString() : '-'}</td>
+                <td>${s.stopped_at ? new Date(s.stopped_at).toLocaleString() : 'In Progress'}</td>
+                <td>${s.networks_found}</td>
+                <td>${s.clients_found}</td>
+                <td>${s.ran_for_seconds}s</td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        document.getElementById('sessionsTableBody').innerHTML = '<tr><td colspan="6" class="text-center text-danger">Failed to load sessions.</td></tr>';
+    }
+}
+
+async function loadAuditLogs() {
+    try {
+        const resp = await fetch('/api/audit-logs');
+        const logs = await resp.json();
+        const tbody = document.getElementById('auditLogsBody');
+        if (!logs || logs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center">No audit log entries recorded.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = logs.map(l => `
+            <tr>
+                <td>${new Date(l.timestamp).toLocaleString()}</td>
+                <td><strong>${l.username || 'System'}</strong></td>
+                <td><span class="badge badge-info">${l.action}</span></td>
+                <td><code>${l.ip_address || '-'}</code></td>
+                <td>${l.details || '-'}</td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        document.getElementById('auditLogsBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load audit logs.</td></tr>';
+    }
+}
+
+async function runAiAnalysis() {
+    const container = document.getElementById('aiAnalysis');
+    container.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-1">AI analyzing scan data...</p></div>';
+    try {
+        const resp = await fetch('/api/analyze/ai');
+        const data = await resp.json();
+        if (data.error) {
+            container.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+            return;
+        }
+        const a = data.analysis || {};
+        const riskColor = a.risk_level === 'high' ? 'alert-error' : a.risk_level === 'medium' ? 'alert-warning' : 'alert-success';
+        const riskIcon = a.risk_level === 'high' ? 'fa-skull-crossbones' : a.risk_level === 'medium' ? 'fa-exclamation-triangle' : 'fa-shield-alt';
+        container.innerHTML = `
+            <div class="alert ${riskColor}"><i class="fas ${riskIcon}"></i> <strong>Risk Level: ${(a.risk_level || 'unknown').toUpperCase()}</strong></div>
+            <p class="mt-1">${a.summary || ''}</p>
+            ${a.recommendations && a.recommendations.length ? `
+                <h4 class="mt-2"><i class="fas fa-list-check"></i> Recommendations</h4>
+                <ul class="mt-1">
+                    ${a.recommendations.map(r => `<li style="padding:4px 0;border-bottom:1px solid var(--border-color);">${r}</li>`).join('')}
+                </ul>
+            ` : ''}
+            ${a.threat_count !== undefined ? `<p class="mt-2 text-muted"><i class="fas fa-shield"></i> ${a.threat_count} security issues identified</p>` : ''}
+        `;
+    } catch (e) {
+        container.innerHTML = '<div class="alert alert-error">AI analysis request failed.</div>';
+    }
+}
+
+function downloadPdf() {
+    window.location.href = '/api/export/pdf';
+}
+
+function downloadCsv() {
+    window.location.href = '/api/export/csv';
+}
+
+function downloadJson() {
+    window.location.href = '/api/export/json';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    refreshReport();
+    loadReportedIssues();
+    loadSessions();
+    loadAuditLogs();
+    
+    // Live update report performance when scan events trigger
+    if (typeof wsClient !== 'undefined') {
+        wsClient.on('scan_update', () => {
+            refreshReport();
+        });
+    }
+    setInterval(refreshReport, 5000);
+});
+</script>
+{% endblock %}
+
+
